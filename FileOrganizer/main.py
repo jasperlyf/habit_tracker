@@ -1,136 +1,146 @@
-import shutil
-import platform
+import os
 from pathlib import Path
-from ai_helper import ai_categorize
-
-from utils import (
-    print_tree,
-    undo_last_organize,
-    group_moves,
-    LOG_FILENAME,
-    get_category,   # import AI-enhanced category
-    record_log      # new log helper
-)
+from utils import get_category, record_log, group_moves, print_tree
 
 
-def list_drives():
-    system = platform.system()
-    drives = []
+# === Explorer ===
+def explorer(path: Path):
+    while True:
+        if not path.exists():
+            print(f"Path does not exist: {path}")
+            return
 
-    if system == "Windows":
-        import string
-        from ctypes import windll
-        bitmask = windll.kernel32.GetLogicalDrives()
-        for letter in string.ascii_uppercase:
-            if bitmask & 1:
-                drives.append((Path(f"{letter}:/"), f"{letter}:/"))
-            bitmask >>= 1
-    else:
-        # macOS / Linux
-        home = Path.home()
-        drives.append((home, f"{home} (Home)"))
-        volumes = Path("/Volumes")
-        if volumes.exists():
-            for p in volumes.iterdir():
-                if p.is_dir():
-                    drives.append((p, str(p)))
-    return sorted(drives, key=lambda d: d[1].lower())
+        # Subdirectories (skip hidden, sorted alphabetically)
+        entries = [p for p in path.iterdir() if p.is_dir() and not p.name.startswith(".")]
+        entries.sort(key=lambda p: p.name.lower())
+
+        print(f"\nCurrently exploring: {path}\n")
+        for i, e in enumerate(entries, start=1):
+            print(f"{i}. {e.name}")
+
+        print("-" * 30)
+        print("O. Organize this folder")
+        print("B. Back")
+        print("Q. Quit")
+
+        choice = input("\nSelect option: ").strip().lower()
+        if choice == "q":
+            exit(0)
+        elif choice == "b":
+            return
+        elif choice == "o":  # Only allow "O" to organize current folder
+            organize(path)
+        else:
+            try:
+                idx = int(choice)
+                if 1 <= idx <= len(entries):
+                    explorer(entries[idx - 1])
+                else:
+                    print("Invalid choice.")
+            except ValueError:
+                print("Invalid input.")
 
 
-def list_user_folders():
+# === Organize ===
+def organize(root_path: Path):
     home = Path.home()
-    folders = [p for p in home.iterdir() if p.is_dir() and not p.name.startswith('.')]
-    return sorted(folders, key=lambda p: p.name.lower())
+    if root_path == home:
+        print("⚠️ Organizing the home folder is not allowed.")
+        return
 
-
-def get_target_path(file_path, drive_root):
-    category, subcat = get_category(file_path)  # uses AI fallback
-    if subcat:
-        return Path(drive_root) / category / subcat / file_path.name
-    return Path(drive_root) / category / file_path.name
-
-
-def organize_drive_root(drive_path):
-    root_path = Path(drive_path)
     moves = []
     for item in root_path.iterdir():
-        if item.is_file():
-            target_path = get_target_path(item, root_path)
-            moves.append((item, target_path))
+        # Only files, skip hidden files
+        if item.is_file() and not item.name.startswith("."):
+            category, subcat = get_category(item)
+            if category is None:
+                continue
+
+            dst_dir = root_path / category
+            if subcat:
+                dst_dir = dst_dir / subcat
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            dst = dst_dir / item.name
+            moves.append((item, dst))
 
     if not moves:
-        print("No files found in root to organize.")
+        print("No files to organize here.")
         return
 
     grouped = group_moves(moves, root_path)
+    print("\nPreview of how files will be organized")
+    print(f"Target Path: {root_path}\n")
     print_tree(grouped, root_path)
 
-    confirm = input("\nProceed with move? (y/n): ").strip().lower()
-    if confirm != "y":
+    confirm = input("\nProceed with organization? (y/n): ").strip().lower()
+    if confirm == "y":
+        for src, dst in moves:
+            src.replace(dst)
+        record_log(moves, root_path)
+        print("Organization complete.")
+    else:
         print("Operation cancelled.")
-        return
-
-    for src, dst in moves:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src), str(dst))
-
-    record_log(moves, root_path)  # unified log writer
-    print("Organize completed. Log saved for undo.")
 
 
-# === Entry point ===
+# === Main menu ===
+def main_menu():
+    while True:
+        home = Path.home()
+        volumes = Path("/Volumes")
+
+        # Drives (skip hidden, sort alphabetically)
+        drives = []
+        if volumes.exists():
+            drives = [p for p in volumes.iterdir() if p.is_dir() and not p.name.startswith(".")]
+            drives.sort(key=lambda p: p.name.lower())
+
+        # User home subfolders (skip hidden, sort alphabetically)
+        user_folders = [
+            p for p in home.iterdir()
+            if p.is_dir() and not p.name.startswith(".")
+        ]
+        user_folders.sort(key=lambda p: p.name.lower())
+
+        print("\nChoose a starting point:\n")
+
+        # Drives
+        if drives:
+            print("Drives:")
+            for i, d in enumerate(drives, start=1):
+                print(f"{i}. {d.name}")
+
+        # User folders
+        offset = len(drives)
+        print("\nUser Folders:")
+        for j, folder in enumerate(user_folders, start=1):
+            print(f"{offset + j}. {folder.name}")
+
+        print("\n" + "-" * 30)
+        print("C. Custom Path")
+        print("Q. Quit\n")
+
+        choice = input("Select option: ").strip().lower()
+        if choice == "q":
+            break
+        elif choice == "c":
+            path = Path(input("Enter custom path: ").strip()).expanduser()
+            if path.exists():
+                explorer(path)
+            else:
+                print(f"Path does not exist: {path}")
+        else:
+            try:
+                idx = int(choice)
+                if 1 <= idx <= len(drives):
+                    explorer(drives[idx - 1])
+                elif len(drives) < idx <= offset + len(user_folders):
+                    folder = user_folders[idx - offset - 1]
+                    explorer(folder)
+                else:
+                    print("Invalid choice.")
+            except ValueError:
+                print("Invalid input.")
+
+
 if __name__ == "__main__":
-    drives = list_drives()
-    folders = list_user_folders()
-
-    print("\n=== Available Sources ===")
-    index = 1
-
-    print("\nDrives:")
-    for drive, label in drives:
-        print(f"{index}. {label}")
-        index += 1
-
-    print("\nUser Folders:")
-    for folder in folders:
-        print(f"{index}. {folder.name} ({folder})")
-        index += 1
-
-    print(f"\n{index}. Custom Path")
-    custom_index = index
-    index += 1
-
-    print(f"{index}. Exit")
-    exit_index = index
-
-    choice = input("\nSelect a number: ").strip()
-
-    if not choice.isdigit() or not (1 <= int(choice) <= exit_index):
-        print("Invalid choice.")
-        exit()
-
-    choice = int(choice)
-    if choice == exit_index:
-        print("Goodbye 👋")
-        exit()
-
-    if choice <= len(drives):
-        source_path = drives[choice - 1][0]
-    elif choice <= len(drives) + len(folders):
-        source_path = folders[choice - len(drives) - 1]
-    else:
-        custom_path = input("\nEnter full path: ").strip()
-        source_path = Path(custom_path).expanduser()
-        if not source_path.exists():
-            print("Invalid path.")
-            exit()
-
-    print("\n1. Organize (Default)")
-    print("2. Undo Last Organize")
-    sub_choice = input("Select option [1]: ").strip()
-    if sub_choice in ["", "1"]:
-        organize_drive_root(source_path)
-    elif sub_choice == "2":
-        undo_last_organize(source_path)
-    else:
-        print("Invalid option.")
+    main_menu()
