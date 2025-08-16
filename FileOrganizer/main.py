@@ -1,10 +1,16 @@
 import shutil
 import platform
 from pathlib import Path
-import json
+from ai_helper import ai_categorize
 
-from categories import CATEGORIES
-from utils import print_tree, undo_last_organize, group_moves, LOG_FILENAME
+from utils import (
+    print_tree,
+    undo_last_organize,
+    group_moves,
+    LOG_FILENAME,
+    get_category,   # import AI-enhanced category
+    record_log      # new log helper
+)
 
 
 def list_drives():
@@ -37,21 +43,8 @@ def list_user_folders():
     return sorted(folders, key=lambda p: p.name.lower())
 
 
-def get_category(file_path):
-    ext = file_path.suffix.lower()
-    for category, subcats in CATEGORIES.items():
-        if isinstance(subcats, dict):
-            for sub, extensions in subcats.items():
-                if ext in extensions:
-                    return category, sub
-        else:
-            if ext in subcats:
-                return category, None
-    return "Other", None
-
-
 def get_target_path(file_path, drive_root):
-    category, subcat = get_category(file_path)
+    category, subcat = get_category(file_path)  # uses AI fallback
     if subcat:
         return Path(drive_root) / category / subcat / file_path.name
     return Path(drive_root) / category / file_path.name
@@ -77,14 +70,11 @@ def organize_drive_root(drive_path):
         print("Operation cancelled.")
         return
 
-    log_data = []
     for src, dst in moves:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dst))
-        log_data.append({"original": str(src), "new": str(dst)})
 
-    with open(Path(drive_path) / LOG_FILENAME, "w") as log_file:
-        json.dump(log_data, log_file, indent=2)
+    record_log(moves, root_path)  # unified log writer
     print("Organize completed. Log saved for undo.")
 
 
