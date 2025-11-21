@@ -1,0 +1,83 @@
+import 'package:equatable/equatable.dart';
+import 'package:habit_tracker/core/constants.dart' as core;
+
+class Habit extends Equatable {
+  final String id;
+  final String name;
+  final String cue;
+  final String craving;
+  final String response;
+  final String reward;
+  final core.Frequency frequency;
+  final int completions;
+  final bool isFocused;
+  final bool isLooseHabit;
+  final String? routineId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Habit({
+    required this.id,
+    required this.name,
+    this.cue = '',
+    this.craving = '',
+    this.response = '',
+    this.reward = '',
+    this.frequency = core.Frequency.daily,
+    this.completions = 0,
+    this.isFocused = false,
+    this.isLooseHabit = true,
+    this.routineId,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  Habit copyWith({
+    String? id,
+    String? name,
+    String? cue,
+    String? craving,
+    String? response,
+    String? reward,
+    core.Frequency? frequency,
+    int? completions,
+    bool? isFocused,
+    bool? isLooseHabit,
+    String? routineId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return Habit(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      cue: cue ?? this.cue,
+      craving: craving ?? this.craving,
+      response: response ?? this.response,
+      reward: reward ?? this.reward,
+      frequency: frequency ?? this.frequency,
+      completions: completions ?? this.completions,
+      isFocused: isFocused ?? this.isFocused,
+      isLooseHabit: isLooseHabit ?? this.isLooseHabit,
+      routineId: routineId ?? this.routineId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    name,
+    cue,
+    craving,
+    response,
+    reward,
+    frequency,
+    completions,
+    isFocused,
+    isLooseHabit,
+    routineId,
+    createdAt,
+    updatedAt,
+  ];
+}

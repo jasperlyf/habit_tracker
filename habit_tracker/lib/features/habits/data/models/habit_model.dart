@@ -1,0 +1,57 @@
+import 'package:habit_tracker/core/constants.dart' as core;
+
+import '../../domain/entities/habit.dart';
+
+class HabitModel extends Habit {
+  const HabitModel({
+    required super.id,
+    required super.name,
+    super.cue,
+    super.craving,
+    super.response,
+    super.reward,
+    super.frequency,
+    super.completions,
+    super.isFocused,
+    super.isLooseHabit,
+    super.routineId,
+    required super.createdAt,
+    required super.updatedAt,
+  });
+
+  factory HabitModel.fromMap(Map<String, dynamic> map) {
+    return HabitModel(
+      id: map['id'] as String,
+      name: map['name'] as String,
+      cue: map['cue'] as String? ?? '',
+      craving: map['craving'] as String? ?? '',
+      response: map['response'] as String? ?? '',
+      reward: map['reward'] as String? ?? '',
+      frequency: core.Frequency.values[(map['frequency'] ?? 0) as int],
+      completions: map['completions'] as int? ?? 0,
+      isFocused: map['isFocused'] as bool? ?? false,
+      isLooseHabit: map['isLooseHabit'] as bool? ?? true,
+      routineId: map['routineId'] as String?,
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      updatedAt: DateTime.parse(map['updatedAt'] as String),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'cue': cue,
+      'craving': craving,
+      'response': response,
+      'reward': reward,
+      'frequency': frequency.index,
+      'completions': completions,
+      'isFocused': isFocused,
+      'isLooseHabit': isLooseHabit,
+      'routineId': routineId,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
+    };
+  }
+}
