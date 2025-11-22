@@ -10,15 +10,45 @@ class RoutineRepositoryImpl implements RoutineRepository {
   File _file() =>
       File(p.join(IsarService.instance.appDir.path, 'routines.json'));
 
+  Future<void> _ensureInit() => IsarService.instance.ensureInitialized();
+
+  List<RoutineModel> _seedDefaults() {
+    final now = DateTime.now();
+    return [
+      RoutineModel(
+        id: 1,
+        name: 'Morning Routine',
+        description: 'Start calm and focused.',
+        createdAt: now,
+      ),
+      RoutineModel(
+        id: 2,
+        name: 'Evening Wind Down',
+        description: 'Reflect and unplug.',
+        createdAt: now,
+      ),
+    ];
+  }
+
   Future<List<RoutineModel>> _readAll() async {
+    await _ensureInit();
     final file = _file();
-    if (!await file.exists()) return [];
+    if (!await file.exists()) {
+      final seed = _seedDefaults();
+      await _writeAll(seed);
+      return seed;
+    }
     final s = await file.readAsString();
-    if (s.trim().isEmpty) return [];
+    if (s.trim().isEmpty) {
+      final seed = _seedDefaults();
+      await _writeAll(seed);
+      return seed;
+    }
     return RoutineModel.listFromJson(s);
   }
 
   Future<void> _writeAll(List<RoutineModel> list) async {
+    await _ensureInit();
     final file = _file();
     final s = RoutineModel.listToJson(list);
     await file.writeAsString(s, flush: true);

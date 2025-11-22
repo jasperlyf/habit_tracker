@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/core/utils/isar_service.dart';
+import 'package:habit_tracker/core/utils/identity_store.dart';
 
 class LoadingPage extends StatefulWidget {
   const LoadingPage({super.key});
@@ -19,42 +20,48 @@ class _LoadingPageState extends State<LoadingPage> {
   Future<void> _init() async {
     try {
       await IsarService.instance.init();
+      await IdentityStore.instance.load();
     } catch (_) {
       // ignore init errors for now
     }
     await Future.delayed(const Duration(milliseconds: 800));
 
     if (!mounted) return;
-    context.go('/main');
+    if (IdentityStore.instance.hasProfile) {
+      context.go('/main');
+    } else {
+      context.go('/welcome');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF2F3742),
+      backgroundColor: const Color(0xFF2F2F3C),
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: 120,
-                height: 120,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: Image.asset(
-                    'assets/ascent_icon.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: Colors.white,
-                      child: const Icon(
-                        Icons.arrow_upward,
-                        size: 56,
-                        color: Color(0xFF2F3742),
-                      ),
+              Container(
+                width: 86,
+                height: 86,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3C4252),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 12,
+                      offset: Offset(0, 6),
                     ),
-                  ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 42,
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(height: 24),

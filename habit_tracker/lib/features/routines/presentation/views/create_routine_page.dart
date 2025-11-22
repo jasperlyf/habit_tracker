@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../data/models/routine_model.dart';
 import '../bloc/routine_bloc.dart';
 import '../bloc/routine_event.dart';
 
 class CreateRoutinePage extends StatefulWidget {
-  const CreateRoutinePage({Key? key}) : super(key: key);
+  final String? initialName;
+  const CreateRoutinePage({Key? key, this.initialName}) : super(key: key);
 
   @override
   State<CreateRoutinePage> createState() => _CreateRoutinePageState();
@@ -15,6 +17,14 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialName != null) {
+      _nameCtrl.text = widget.initialName!;
+    }
+  }
 
   @override
   void dispose() {
@@ -37,7 +47,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
 
     if (!mounted) return;
     context.read<RoutineBloc>().add(AddRoutineEvent(routine));
-    Navigator.of(context).pop(true);
+    context.pop(true);
   }
 
   @override

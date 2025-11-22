@@ -12,7 +12,6 @@ class HabitsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Habits')),
       body: BlocBuilder<HabitsBloc, HabitsState>(
         builder: (context, state) {
           if (state is HabitsLoading) {
@@ -20,7 +19,6 @@ class HabitsPage extends StatelessWidget {
           }
           if (state is HabitsLoaded) {
             final List<Habit> habits = state.habits;
-            final focused = habits.where((h) => h.isFocused).toList();
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -29,30 +27,6 @@ class HabitsPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
-                    'Focused',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 140,
-                    child: focused.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No focused habits',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          )
-                        : ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: focused.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, i) =>
-                                _HabitCard(habit: focused[i]),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
                   const Text(
                     'All Habits',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),

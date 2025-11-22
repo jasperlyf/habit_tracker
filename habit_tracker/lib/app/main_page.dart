@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/features/habits/presentation/views/habits_page.dart';
 import 'package:habit_tracker/features/routines/data/repositories/routine_repository_impl.dart';
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_bloc.dart';
@@ -33,7 +34,15 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ascent')),
+      appBar: AppBar(
+        title: const Text('Ascent'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person),
+            onPressed: () => context.go('/profile'),
+          ),
+        ],
+      ),
       body: Builder(
         builder: (context) {
           if (_currentIndex == 1) {

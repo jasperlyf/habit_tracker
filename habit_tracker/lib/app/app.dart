@@ -20,55 +20,51 @@ class App extends StatelessWidget {
         )..add(LoadHabits()),
         child: MaterialApp.router(
           title: 'Ascent',
+          debugShowCheckedModeBanner: false,
           theme: ThemeData(
             useMaterial3: true,
-            // Stoic theme: muted, minimal palette
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF2B2F36),
-              primary: const Color(0xFF2B2F36),
+              seedColor: const Color(0xFF49526B),
+              primary: const Color(0xFF49526B),
               surface: Colors.white,
+              background: const Color(0xFF2F2F3C),
             ),
-            // Make the whole app share the same dark stoic color
-            scaffoldBackgroundColor: const Color(0xFF2B2F36),
-            // Use Poppins as the app text theme via fontFamily so we don't rely
-            // on google_fonts at startup. If you bundle Poppins in assets it
-            // will be used; otherwise the platform fallback will apply.
-            // Stoic typography on dark background: light text colors
+            scaffoldBackgroundColor: const Color(0xFF2F2F3C),
             textTheme: ThemeData.dark().textTheme
                 .apply(fontFamily: 'Poppins')
                 .copyWith(
                   titleLarge: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
-                  bodyLarge: const TextStyle(fontSize: 16),
+                  bodyLarge: const TextStyle(fontSize: 16, color: Colors.white),
                   bodySmall: const TextStyle(
                     fontSize: 14,
                     color: Colors.white70,
                   ),
                 ),
-            appBarTheme: AppBarTheme(
-              backgroundColor: const Color(0xFF2B2F36),
-              surfaceTintColor: const Color(0xFF2B2F36),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF2F2F3C),
+              surfaceTintColor: Color(0xFF2F2F3C),
               elevation: 0,
               centerTitle: false,
-              titleTextStyle: const TextStyle(
+              titleTextStyle: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 fontFamily: 'Poppins',
               ),
+              iconTheme: IconThemeData(color: Colors.white),
             ),
-            // Card appearance (use cardColor + shape where CardTheme class
-            // compatibility may vary across Flutter versions)
-            // Card / surface appearance
             cardColor: Colors.white,
             shadowColor: Color.fromRGBO(0, 0, 0, 0.06),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2B2F36),
+                backgroundColor: const Color(0xFF49526B),
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 elevation: 0,
                 textStyle: const TextStyle(
@@ -79,18 +75,27 @@ class App extends StatelessWidget {
               ),
             ),
             floatingActionButtonTheme: const FloatingActionButtonThemeData(
-              backgroundColor: Color(0xFF2B2F36),
+              backgroundColor: Color(0xFF49526B),
+              foregroundColor: Colors.white,
             ),
-            bottomNavigationBarTheme: BottomNavigationBarThemeData(
-              selectedItemColor: const Color(0xFF2B2F36),
-              unselectedItemColor: Colors.black54,
+            bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+              selectedItemColor: Colors.white,
+              unselectedItemColor: Colors.white70,
               elevation: 8,
-              backgroundColor: Colors.white,
+              backgroundColor: Color(0xFF49526B),
               type: BottomNavigationBarType.fixed,
             ),
             inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xFF3C4252),
+              hintStyle: const TextStyle(color: Colors.white54),
+              labelStyle: const TextStyle(color: Colors.white70),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFF49526B)),
               ),
             ),
           ),

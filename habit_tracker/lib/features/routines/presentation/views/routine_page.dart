@@ -15,9 +15,9 @@ class RoutinePage extends StatefulWidget {
 
 class _RoutinePageState extends State<RoutinePage> {
   Future<void> _openCreate(BuildContext context) async {
-    final created = await context.push<bool>(
-      '/main/routine/create',
-      extra: context.read<RoutineBloc>(),
+    final created = await context.pushNamed<bool>(
+      'routine-create',
+      extra: {'bloc': context.read<RoutineBloc>()},
     );
     if (created == true && mounted) {
       context.read<RoutineBloc>().add(LoadRoutines());

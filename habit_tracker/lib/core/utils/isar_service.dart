@@ -9,11 +9,16 @@ class IsarService {
   IsarService._privateConstructor();
   static final IsarService instance = IsarService._privateConstructor();
 
+  bool _initialized = false;
   late final Directory appDir;
 
   Future<void> init() async {
+    if (_initialized) return;
     final dir = await getApplicationSupportDirectory();
     if (!await dir.exists()) await dir.create(recursive: true);
     appDir = dir;
+    _initialized = true;
   }
+
+  Future<void> ensureInitialized() => init();
 }
