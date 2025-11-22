@@ -12,39 +12,18 @@ class RoutineRepositoryImpl implements RoutineRepository {
 
   Future<void> _ensureInit() => IsarService.instance.ensureInitialized();
 
-  List<RoutineModel> _seedDefaults() {
-    final now = DateTime.now();
-    return [
-      RoutineModel(
-        id: 1,
-        name: 'Morning Routine',
-        description: 'Start calm and focused.',
-        createdAt: now,
-      ),
-      RoutineModel(
-        id: 2,
-        name: 'Evening Wind Down',
-        description: 'Reflect and unplug.',
-        createdAt: now,
-      ),
-    ];
-  }
-
   Future<List<RoutineModel>> _readAll() async {
     await _ensureInit();
     final file = _file();
-    if (!await file.exists()) {
-      final seed = _seedDefaults();
-      await _writeAll(seed);
-      return seed;
+    if (!await file.exists()) return [];
+    try {
+      final s = await file.readAsString();
+      if (s.trim().isEmpty) return [];
+      return RoutineModel.listFromJson(s);
+    } catch (_) {
+      // If parsing fails (legacy/corrupt data), reset to empty.
+      return [];
     }
-    final s = await file.readAsString();
-    if (s.trim().isEmpty) {
-      final seed = _seedDefaults();
-      await _writeAll(seed);
-      return seed;
-    }
-    return RoutineModel.listFromJson(s);
   }
 
   Future<void> _writeAll(List<RoutineModel> list) async {
@@ -58,6 +37,15 @@ class RoutineRepositoryImpl implements RoutineRepository {
   Future<void> addRoutine(RoutineModel routine) async {
     final list = await _readAll();
     list.add(routine);
+    await _writeAll(list);
+  }
+
+  @override
+  Future<void> updateRoutine(RoutineModel routine) async {
+    final list = await _readAll();
+    final index = list.indexWhere((r) => r.id == routine.id);
+    if (index == -1) return;
+    list[index] = routine;
     await _writeAll(list);
   }
 

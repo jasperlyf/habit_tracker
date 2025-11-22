@@ -68,7 +68,7 @@ class WelcomePage extends StatelessWidget {
                       ),
                       elevation: 0,
                     ),
-                    onPressed: () => context.go('/onboarding/traits'),
+                    onPressed: () => context.go('/auth'),
                     child: const Text(
                       'Get Started',
                       style: TextStyle(

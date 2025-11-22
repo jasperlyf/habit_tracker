@@ -43,6 +43,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
       name: name,
       description: desc.isEmpty ? null : desc,
       createdAt: now,
+      activities: const [],
     );
 
     if (!mounted) return;

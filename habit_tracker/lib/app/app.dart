@@ -5,6 +5,7 @@ import '../features/habits/presentation/bloc/habits_bloc.dart';
 import '../features/habits/presentation/bloc/habits_event.dart';
 import '../features/habits/domain/repositories/habit_repository.dart';
 import '../features/habits/data/repositories/habit_repository_impl.dart';
+import '../features/auth/presentation/bloc/auth_bloc.dart';
 import 'router.dart';
 
 class App extends StatelessWidget {
@@ -14,10 +15,17 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepositoryProvider<HabitRepository>(
       create: (_) => HabitRepositoryImpl(),
-      child: BlocProvider<HabitsBloc>(
-        create: (context) => HabitsBloc(
-          repository: RepositoryProvider.of<HabitRepository>(context),
-        )..add(LoadHabits()),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<HabitsBloc>(
+            create: (context) => HabitsBloc(
+              repository: RepositoryProvider.of<HabitRepository>(context),
+            )..add(LoadHabits()),
+          ),
+          BlocProvider<AuthBloc>(
+            create: (_) => AuthBloc(),
+          ),
+        ],
         child: MaterialApp.router(
           title: 'Ascent',
           debugShowCheckedModeBanner: false,

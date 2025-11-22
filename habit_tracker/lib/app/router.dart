@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/routines/presentation/bloc/routine_bloc.dart';
 import '../features/routines/data/repositories/routine_repository_impl.dart';
 import 'loading_page.dart';
 import 'main_page.dart';
+import '../features/auth/presentation/views/auth_page.dart';
 import '../features/onboarding/presentation/views/welcome_page.dart';
 import '../features/onboarding/presentation/views/traits_page.dart';
 import '../features/onboarding/presentation/views/reflection_page.dart';
@@ -26,6 +28,26 @@ final GoRouter appRouter = GoRouter(
       path: '/welcome',
       name: 'welcome',
       builder: (context, state) => const WelcomePage(),
+    ),
+    GoRoute(
+      path: '/auth',
+      name: 'auth',
+      builder: (context, state) {
+        AuthBloc? bloc;
+        try {
+          bloc = BlocProvider.of<AuthBloc>(context, listen: false);
+        } catch (_) {
+          bloc = null;
+        }
+        if (bloc != null) {
+          return BlocProvider.value(value: bloc, child: const AuthPage());
+        }
+        // Fallback for contexts without an AuthBloc ancestor.
+        return BlocProvider<AuthBloc>(
+          create: (_) => AuthBloc(),
+          child: const AuthPage(),
+        );
+      },
     ),
     GoRoute(
       path: '/onboarding/traits',

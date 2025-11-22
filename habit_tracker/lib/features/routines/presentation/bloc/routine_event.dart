@@ -25,3 +25,11 @@ class DeleteRoutineEvent extends RoutineEvent {
   @override
   List<Object?> get props => [id];
 }
+
+class UpdateRoutineEvent extends RoutineEvent {
+  final RoutineModel routine;
+  const UpdateRoutineEvent(this.routine);
+
+  @override
+  List<Object?> get props => [routine];
+}
