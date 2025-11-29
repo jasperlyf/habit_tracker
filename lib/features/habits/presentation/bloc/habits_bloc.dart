@@ -26,38 +26,32 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
   }
 
   Future<void> _onAdd(AddHabit event, Emitter<HabitsState> emit) async {
-    if (state is HabitsLoaded) {
-      try {
-        await repository.addHabit(event.habit);
-        final list = await repository.getHabits();
-        emit(HabitsLoaded(list));
-      } catch (e) {
-        emit(HabitError(e.toString()));
-      }
+    try {
+      await repository.addHabit(event.habit);
+      final list = await repository.getHabits();
+      emit(HabitsLoaded(list));
+    } catch (e) {
+      emit(HabitError(e.toString()));
     }
   }
 
   Future<void> _onUpdate(UpdateHabit event, Emitter<HabitsState> emit) async {
-    if (state is HabitsLoaded) {
-      try {
-        await repository.updateHabit(event.habit);
-        final list = await repository.getHabits();
-        emit(HabitsLoaded(list));
-      } catch (e) {
-        emit(HabitError(e.toString()));
-      }
+    try {
+      await repository.updateHabit(event.habit);
+      final list = await repository.getHabits();
+      emit(HabitsLoaded(list));
+    } catch (e) {
+      emit(HabitError(e.toString()));
     }
   }
 
   Future<void> _onDelete(DeleteHabit event, Emitter<HabitsState> emit) async {
-    if (state is HabitsLoaded) {
-      try {
-        await repository.deleteHabit(event.id);
-        final list = await repository.getHabits();
-        emit(HabitsLoaded(list));
-      } catch (e) {
-        emit(HabitError(e.toString()));
-      }
+    try {
+      await repository.deleteHabit(event.id);
+      final list = await repository.getHabits();
+      emit(HabitsLoaded(list));
+    } catch (e) {
+      emit(HabitError(e.toString()));
     }
   }
 
@@ -65,14 +59,12 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
     MarkComplete event,
     Emitter<HabitsState> emit,
   ) async {
-    if (state is HabitsLoaded) {
-      try {
-        await repository.markComplete(event.id);
-        final list = await repository.getHabits();
-        emit(HabitsLoaded(list));
-      } catch (e) {
-        emit(HabitError(e.toString()));
-      }
+    try {
+      await repository.markComplete(event.id);
+      final list = await repository.getHabits();
+      emit(HabitsLoaded(list));
+    } catch (e) {
+      emit(HabitError(e.toString()));
     }
   }
 
@@ -80,21 +72,19 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
     ToggleFocus event,
     Emitter<HabitsState> emit,
   ) async {
-    if (state is HabitsLoaded) {
-      try {
-        final list = await repository.getHabits();
-        final index = list.indexWhere((h) => h.id == event.id);
-        if (index != -1) {
-          final h = list[index];
-          await repository.updateHabit(
-            h.copyWith(isFocused: !h.isFocused, updatedAt: DateTime.now()),
-          );
-          final updated = await repository.getHabits();
-          emit(HabitsLoaded(updated));
-        }
-      } catch (e) {
-        emit(HabitError(e.toString()));
+    try {
+      final list = await repository.getHabits();
+      final index = list.indexWhere((h) => h.id == event.id);
+      if (index != -1) {
+        final h = list[index];
+        await repository.updateHabit(
+          h.copyWith(isFocused: !h.isFocused, updatedAt: DateTime.now()),
+        );
+        final updated = await repository.getHabits();
+        emit(HabitsLoaded(updated));
       }
+    } catch (e) {
+      emit(HabitError(e.toString()));
     }
   }
 }

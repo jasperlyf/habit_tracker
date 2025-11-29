@@ -55,7 +55,8 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    // Let the repository assign a proper UUID for Supabase by leaving id empty.
+    const id = '';
     final now = DateTime.now();
     final habit = Habit(
       id: id,

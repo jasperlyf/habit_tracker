@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
+import 'update_routine_page.dart';
 
 class RoutineDetailPage extends StatefulWidget {
   final String routineId;
@@ -36,6 +37,27 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     return dt.toIso8601String();
   }
 
+  void _openEdit(BuildContext context) {
+    final bloc = context.read<RoutineBloc>();
+    final state = bloc.state;
+    if (state is RoutineLoaded) {
+      final routine = state.routines
+          .where((r) => r.id == widget.routineId)
+          .cast<RoutineModel?>()
+          .firstWhere((r) => r != null, orElse: () => null);
+      if (routine != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => BlocProvider.value(
+              value: bloc,
+              child: UpdateRoutinePage(routine: routine),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   TimeOfDay _addMinutes(TimeOfDay t, int minutes) {
     final total = t.hour * 60 + t.minute + minutes;
     final h = (total ~/ 60) % 24;
@@ -56,6 +78,32 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     return t.format(context);
   }
 
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete routine?'),
+        content: const Text(
+          'This will delete the routine and unlink its activities.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      context.read<RoutineBloc>().add(DeleteRoutineEvent(widget.routineId));
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
   int _totalMinutes() {
     int total = 0;
     for (final a in _activities) {
@@ -74,6 +122,47 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
       }
     }
     return total;
+  }
+
+  void _sortActivitiesByStart(List<Map<String, dynamic>> list) {
+    list.sort((a, b) {
+      final ta = _parseTime(a['start_time']);
+      final tb = _parseTime(b['start_time']);
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return 1;
+      if (tb == null) return -1;
+      final ma = ta.hour * 60 + ta.minute;
+      final mb = tb.hour * 60 + tb.minute;
+      return ma.compareTo(mb);
+    });
+  }
+
+  String _earliestStart(BuildContext context) {
+    TimeOfDay? earliest;
+    for (final a in _activities) {
+      final t = _parseTime(a['start_time']);
+      if (t == null) continue;
+      if (earliest == null ||
+          (t.hour * 60 + t.minute) < (earliest.hour * 60 + earliest.minute)) {
+        earliest = t;
+      }
+    }
+    if (earliest == null) return '--';
+    return earliest.format(context);
+  }
+
+  String _latestEnd(BuildContext context) {
+    TimeOfDay? latest;
+    for (final a in _activities) {
+      final t = _parseTime(a['end_time']);
+      if (t == null) continue;
+      if (latest == null ||
+          (t.hour * 60 + t.minute) > (latest.hour * 60 + latest.minute)) {
+        latest = t;
+      }
+    }
+    if (latest == null) return '--';
+    return latest.format(context);
   }
 
   @override
@@ -506,6 +595,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
 
   Future<void> _loadActivities(String routineId) async {
     final fetched = await _habitService.fetchActivities(routineId);
+    _sortActivitiesByStart(fetched);
     if (!mounted) return;
     setState(() {
       _activities = fetched;
@@ -523,6 +613,16 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         backgroundColor: const Color(0xFF0F1114),
         surfaceTintColor: const Color(0xFF0F1114),
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            onPressed: () => _openEdit(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete),
+            onPressed: () => _confirmDelete(context),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF49526B),
@@ -590,53 +690,87 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    controller: _nameController
-                      ..text = _pendingName ?? routine.name,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Routine name',
-                      labelStyle: const TextStyle(color: Colors.white70),
-                      filled: true,
-                      fillColor: const Color(0xFF3C4252),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                  Text(
+                    routine.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
-                    onChanged: (v) => _pendingName = v,
-                    onSubmitted: (v) {
-                      final updated = routine.copyWith(
-                        name: v.trim().isEmpty ? routine.name : v.trim(),
-                      );
-                      context.read<RoutineBloc>().add(
-                        UpdateRoutineEvent(updated),
-                      );
-                    },
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _descController
-                      ..text = _pendingDescription ?? routine.description ?? '',
-                    maxLines: 2,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Description (optional)',
-                      labelStyle: const TextStyle(color: Colors.white70),
-                      filled: true,
-                      fillColor: const Color(0xFF3C4252),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                  const SizedBox(height: 6),
+                  Text(
+                    routine.description ?? 'No description',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
                     ),
-                    onChanged: (v) => _pendingDescription = v,
-                    onSubmitted: (v) {
-                      final updated = routine.copyWith(
-                        description: v.trim().isEmpty ? null : v.trim(),
-                      );
-                      context.read<RoutineBloc>().add(
-                        UpdateRoutineEvent(updated),
-                      );
-                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Start',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _earliestStart(context),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'End',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _latestEnd(context),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Total time',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${_totalMinutes()} min',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -649,7 +783,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Total time: ${_totalMinutes()} min',
+                    'Total activities: ${_activities.length}',
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 13,

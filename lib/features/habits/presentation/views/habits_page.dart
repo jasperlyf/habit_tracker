@@ -13,6 +13,9 @@ import 'package:habit_tracker/features/habits/domain/entities/habit.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'create_habit_page.dart';
+import 'package:habit_tracker/features/routines/presentation/views/create_routine_page.dart';
+import 'habit_detail_page.dart';
+import 'all_habits_page.dart';
 
 class HabitsPage extends StatefulWidget {
   const HabitsPage({super.key});
@@ -74,8 +77,8 @@ class _HabitsPageState extends State<HabitsPage> {
     return null;
   }
 
-  void _openRoutine(BuildContext context, RoutineModel routine) {
-    Navigator.of(context).push(
+  Future<void> _openRoutine(BuildContext context, RoutineModel routine) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BlocProvider(
           create: (_) =>
@@ -85,6 +88,9 @@ class _HabitsPageState extends State<HabitsPage> {
         ),
       ),
     );
+    if (mounted) {
+      await _loadRoutineStatus();
+    }
   }
 
   @override
@@ -120,8 +126,8 @@ class _HabitsPageState extends State<HabitsPage> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () {
-                            Navigator.of(context).push(
+                          onPressed: () async {
+                            await Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => BlocProvider(
                                   create: (_) => RoutineBloc(
@@ -143,6 +149,9 @@ class _HabitsPageState extends State<HabitsPage> {
                                 ),
                               ),
                             );
+                            if (mounted) {
+                              await _loadRoutineStatus();
+                            }
                           },
                           child: const Text('View all'),
                         ),
@@ -156,9 +165,27 @@ class _HabitsPageState extends State<HabitsPage> {
                     onRoutineOpen: (routine) => _openRoutine(context, routine),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Habits',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Habits',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BlocProvider.value(
+                                value: context.read<HabitsBloc>(),
+                                child: const AllHabitsPage(),
+                              ),
+                            ),
+                          );
+                        },
+                        child: const Text('View all'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   if (habits.isEmpty) ...[
@@ -256,22 +283,13 @@ class _HabitsPageState extends State<HabitsPage> {
                               ),
                             ],
                           ),
-                          onTap: h.routineId == null
-                              ? null
-                              : () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => BlocProvider(
-                                        create: (_) => RoutineBloc(
-                                          repository: RoutineRepositoryImpl(),
-                                        )..add(LoadRoutines()),
-                                        child: RoutineDetailPage(
-                                          routineId: h.routineId!,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => HabitDetailPage(habit: h),
+                              ),
+                            );
+                          },
                         ),
                       );
                     },
@@ -287,16 +305,59 @@ class _HabitsPageState extends State<HabitsPage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final bloc = context.read<HabitsBloc>();
-          await Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const CreateHabitPage()));
-          bloc.add(LoadHabits());
-        },
+        onPressed: _showCreateOptions,
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  Future<void> _showCreateOptions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1E222B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.check, color: Colors.white),
+              title: const Text('Create habit', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(ctx).pop('habit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.repeat, color: Colors.white),
+              title: const Text('Create routine', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(ctx).pop('routine'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || choice == null) return;
+    if (choice == 'habit') {
+      final bloc = context.read<HabitsBloc>();
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CreateHabitPage()),
+      );
+      bloc.add(LoadHabits());
+    } else if (choice == 'routine') {
+      final created = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) =>
+                RoutineBloc(repository: RoutineRepositoryImpl())..add(LoadRoutines()),
+            child: const CreateRoutinePage(),
+          ),
+        ),
+      );
+      if (created == true) {
+        await _loadRoutineStatus();
+      }
+    }
   }
 }
 
@@ -478,22 +539,9 @@ class _RoutineCarousel extends StatelessWidget {
       height: 150,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: schedules.length + 1,
+        itemCount: schedules.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          if (index == schedules.length) {
-            return SizedBox(
-              width: MediaQuery.of(context).size.width * 0.5,
-              child: _HeroCard(
-                title: 'Create Routine',
-                subtitle: '',
-                accent: Colors.blueGrey,
-                icon: Icons.add,
-                loading: false,
-                onTap: onRoutineCreate,
-              ),
-            );
-          }
           final sched = schedules[index];
           final start = sched.start;
           final subtitle = start != null

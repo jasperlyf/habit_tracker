@@ -12,6 +12,7 @@ class HabitRepositoryImpl implements HabitRepository {
 
   final SupabaseClient _client;
   final _uuid = const Uuid();
+  final List<Habit> _localStore = [];
 
   HabitModel _fromDb(Map<String, dynamic> map, Set<String> completedToday) {
     final id = map['id'].toString();
@@ -81,7 +82,7 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<List<Habit>> getHabits() async {
     final user = _client.auth.currentUser;
-    if (user == null) return [];
+    if (user == null) return List.unmodifiable(_localStore);
     final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
@@ -96,7 +97,10 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> addHabit(Habit habit) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      _localStore.add(habit);
+      return;
+    }
     final payload = _toDb(habit.copyWith(
       id: habit.id.isEmpty ? _uuid.v4() : habit.id,
       createdAt: habit.createdAt,
@@ -108,7 +112,11 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> updateHabit(Habit habit) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      final index = _localStore.indexWhere((h) => h.id == habit.id);
+      if (index != -1) _localStore[index] = habit;
+      return;
+    }
     final payload = _toDb(habit.copyWith(updatedAt: DateTime.now()));
     await _client
         .from('habits')
@@ -120,7 +128,10 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> deleteHabit(String id) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      _localStore.removeWhere((h) => h.id == id);
+      return;
+    }
     await _client.from('habits').delete().eq('id', id).eq('user_id', user.id);
     await _client.from('habit_logs').delete().eq('habit_id', id).eq('user_id', user.id);
   }
@@ -128,7 +139,17 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> markComplete(String id) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      final index = _localStore.indexWhere((h) => h.id == id);
+      if (index != -1) {
+        final h = _localStore[index];
+        _localStore[index] = h.copyWith(
+          completions: h.completions + 1,
+          updatedAt: DateTime.now(),
+        );
+      }
+      return;
+    }
     final completedToday = await _completedToday(user.id);
     if (completedToday.contains(id)) return;
     final maybe = await _client
@@ -156,7 +177,9 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<List<Habit>> getFocusedHabits() async {
     final user = _client.auth.currentUser;
-    if (user == null) return [];
+    if (user == null) {
+      return _localStore.where((h) => h.isFocused).toList(growable: false);
+    }
     final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
@@ -171,7 +194,9 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<List<Habit>> getLooseHabits() async {
     final user = _client.auth.currentUser;
-    if (user == null) return [];
+    if (user == null) {
+      return _localStore.where((h) => h.isLooseHabit).toList(growable: false);
+    }
     final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
