@@ -1,0 +1,807 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/routine_bloc.dart';
+import '../bloc/routine_state.dart';
+import '../bloc/routine_event.dart';
+import '../../data/models/routine_model.dart';
+import '../../data/supabase_routine_habit_service.dart';
+import 'package:uuid/uuid.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
+import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
+
+class RoutineDetailPage extends StatefulWidget {
+  final String routineId;
+  const RoutineDetailPage({super.key, required this.routineId});
+
+  @override
+  State<RoutineDetailPage> createState() => _RoutineDetailPageState();
+}
+
+class _RoutineDetailPageState extends State<RoutineDetailPage> {
+  List<Map<String, dynamic>> _activities = [];
+  bool _activitiesInitialized = false;
+  bool _loadingActivities = false;
+  String? _pendingName;
+  String? _pendingDescription;
+  final _nameController = TextEditingController();
+  final _descController = TextEditingController();
+  final _habitService = SupabaseRoutineHabitService();
+  final _uuid = const Uuid();
+
+  String _timeToIso(TimeOfDay t) {
+    final now = DateTime.now();
+    final dt =
+        DateTime(now.year, now.month, now.day, t.hour, t.minute).toLocal();
+    return dt.toIso8601String();
+  }
+
+  TimeOfDay _addMinutes(TimeOfDay t, int minutes) {
+    final total = t.hour * 60 + t.minute + minutes;
+    final h = (total ~/ 60) % 24;
+    final m = total % 60;
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  int _diffMinutes(TimeOfDay start, TimeOfDay end) {
+    final s = start.hour * 60 + start.minute;
+    final e = end.hour * 60 + end.minute;
+    final diff = e - s;
+    return diff > 0 ? diff : 5;
+  }
+
+  String _formatTime(dynamic val, BuildContext context) {
+    final t = _parseTime(val);
+    if (t == null) return '--';
+    return t.format(context);
+  }
+
+  int _totalMinutes() {
+    int total = 0;
+    for (final a in _activities) {
+      final minutes = a['minutes'];
+      if (minutes is num) {
+        total += minutes.toInt();
+        continue;
+      }
+      final start = _parseTime(a['start_time']);
+      final end = _parseTime(a['end_time']);
+      if (start != null && end != null) {
+        final startMin = start.hour * 60 + start.minute;
+        final endMin = end.hour * 60 + end.minute;
+        final diff = endMin - startMin;
+        if (diff > 0) total += diff;
+      }
+    }
+    return total;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addActivity(BuildContext context, RoutineModel routine) async {
+    final nameCtrl = TextEditingController();
+
+    // Default start from last activity end time; otherwise now.
+    TimeOfDay start =
+        _parseTime(_activities.isNotEmpty ? _activities.last['end_time'] : null) ??
+            TimeOfDay.now();
+    TimeOfDay end = _addMinutes(start, 5);
+
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF2F2F3C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+                left: 16,
+                right: 16,
+                top: 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Add Activity',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Activity name',
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      filled: true,
+                      fillColor: const Color(0xFF3C4252),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: start,
+                              builder: (c, child) => Theme(
+                                data: Theme.of(context).copyWith(
+                                  colorScheme: Theme.of(context)
+                                      .colorScheme
+                                      .copyWith(primary: const Color(0xFF49526B)),
+                                ),
+                                child: child ?? const SizedBox.shrink(),
+                              ),
+                            );
+                            if (picked != null) {
+                              setSheetState(() {
+                                start = picked;
+                                end = _addMinutes(start, 5);
+                              });
+                            }
+                          },
+                          child: Text(
+                            'Start: ${start.format(ctx)}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: end,
+                              builder: (c, child) => Theme(
+                                data: Theme.of(context).copyWith(
+                                  colorScheme: Theme.of(context)
+                                      .colorScheme
+                                      .copyWith(primary: const Color(0xFF49526B)),
+                                ),
+                                child: child ?? const SizedBox.shrink(),
+                              ),
+                            );
+                            if (picked != null) {
+                              setSheetState(() => end = picked);
+                            }
+                          },
+                          child: Text(
+                            'End: ${end.format(ctx)}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        final title = nameCtrl.text.trim();
+                        if (title.isEmpty) return;
+                        final mins = _diffMinutes(start, end);
+                        Navigator.of(ctx).pop({
+                          'title': title,
+                          'minutes': mins,
+                          'start': start,
+                          'end': end,
+                        });
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF49526B),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Add'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result != null) {
+      final title = result['title'] as String;
+      final minutes = result['minutes'] as int;
+      final startResult = result['start'] as TimeOfDay;
+      final endResult = result['end'] as TimeOfDay;
+      final updated = List<Map<String, dynamic>>.from(_activities)
+        ..add({
+          'id': _uuid.v4(),
+          'habitId': null,
+          'name': title,
+          'description': '',
+          'minutes': minutes,
+          'start_time': _timeToIso(startResult),
+          'end_time': _timeToIso(endResult),
+          'isGood': true,
+          'workOn': false,
+          'position': _activities.length + 1,
+        });
+      await _save(routine, updated);
+    }
+  }
+
+  Future<void> _editActivity(
+    BuildContext context,
+    RoutineModel routine,
+    int index,
+  ) async {
+    final activity = Map<String, dynamic>.from(_activities[index]);
+    TimeOfDay start = _parseTime(activity['start_time']) ?? TimeOfDay.now();
+    final actMinutes = (activity['minutes'] ?? 15) as num;
+    TimeOfDay end = _parseTime(activity['end_time']) ??
+        TimeOfDay(
+          hour: start.hour,
+          minute: (start.minute + actMinutes.toInt()) % 60,
+        );
+    bool isGood = activity['isGood'] as bool? ?? true;
+    bool workOn = activity['workOn'] as bool? ?? false;
+
+    Future<TimeOfDay?> pick(TimeOfDay initial) => showTimePicker(
+          context: context,
+          initialTime: initial,
+          builder: (ctx, child) => Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: Theme.of(context).colorScheme.copyWith(
+                    primary: const Color(0xFF49526B),
+                  ),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F1114),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+                left: 16,
+                right: 16,
+                top: 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () async {
+                            final picked = await pick(start);
+                            if (picked != null) {
+                              setSheetState(() => start = picked);
+                            }
+                          },
+                          child: Text(
+                            'Start: ${start.format(ctx)}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () async {
+                            final picked = await pick(end);
+                            if (picked != null) {
+                              setSheetState(() => end = picked);
+                            }
+                          },
+                          child: Text(
+                            'End: ${end.format(ctx)}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Good'),
+                        selected: isGood,
+                        onSelected: (_) => setSheetState(() => isGood = true),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Bad'),
+                        selected: !isGood,
+                        onSelected: (_) => setSheetState(() => isGood = false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    value: workOn,
+                    onChanged: (v) => setSheetState(() => workOn = v ?? false),
+                    title: const Text(
+                      'Work on this habit',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final updated =
+                            List<Map<String, dynamic>>.from(_activities);
+                        updated[index] = {
+                          ...updated[index],
+                          'start_time': _timeToIso(start),
+                          'end_time': _timeToIso(end),
+                          'isGood': isGood,
+                          'workOn': workOn,
+                        };
+                        await _save(routine, updated);
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  TimeOfDay? _parseTime(dynamic value) {
+    if (value is String && value.contains(':')) {
+      try {
+        final dt = DateTime.parse(value);
+        return TimeOfDay(hour: dt.hour, minute: dt.minute);
+      } catch (_) {
+        final parts = value.split(':');
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1].substring(0, 2));
+        if (hour != null && minute != null) {
+          return TimeOfDay(hour: hour, minute: minute);
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _save(
+    RoutineModel routine,
+    List<Map<String, dynamic>> activities,
+  ) async {
+    final previousHabitIds = _activities
+        .map((a) => a['habitId']?.toString())
+        .whereType<String>()
+        .toSet();
+    final normalized = List<Map<String, dynamic>>.from(activities);
+    final habitsToRemove = <String>[];
+    // sort by start time if available
+    normalized.sort((a, b) {
+      final ta = _parseTime(a['start_time']);
+      final tb = _parseTime(b['start_time']);
+      if (ta == null || tb == null) return 0;
+      final ma = ta.hour * 60 + ta.minute;
+      final mb = tb.hour * 60 + tb.minute;
+      return ma.compareTo(mb);
+    });
+    for (var i = 0; i < normalized.length; i++) {
+      final workOn = normalized[i]['workOn'] == true ||
+          normalized[i]['isConvertibleToHabit'] == true ||
+          normalized[i]['is_convertible_to_habit'] == true;
+      final existingHabitId = normalized[i]['habitId']?.toString();
+      if (!workOn && existingHabitId != null && existingHabitId.isNotEmpty) {
+        habitsToRemove.add(existingHabitId);
+      }
+      normalized[i] = {
+        ...normalized[i],
+        'habitId': workOn ? existingHabitId : null,
+        'isConvertibleToHabit': workOn,
+        'is_convertible_to_habit': workOn,
+        'workOn': workOn,
+        'position': i + 1,
+      };
+    }
+    setState(() {
+      _activities = normalized;
+    });
+    final updated = routine.copyWith(activities: normalized);
+    context.read<RoutineBloc>().add(UpdateRoutineEvent(updated));
+    if (habitsToRemove.isNotEmpty) {
+      await _deleteHabits(habitsToRemove);
+    }
+    await _habitService.replaceActivities(
+      routineId: routine.id,
+      activities: normalized,
+    );
+    // Unlink any removed habits so they become loose habits.
+    final currentHabitIds = normalized
+        .map((a) => a['habitId']?.toString())
+        .whereType<String>()
+        .toSet();
+    final removedHabitIds =
+        previousHabitIds.difference(currentHabitIds).toList(growable: false);
+    await _unlinkRemovedHabits(removedHabitIds);
+
+    // Refresh habits list so newly-converted activities show immediately.
+    try {
+      context.read<HabitsBloc>().add(LoadHabits());
+    } catch (_) {
+      // HabitsBloc not available in this context; ignore.
+    }
+  }
+
+  Future<void> _deleteHabits(List<String> habitIds) async {
+    if (habitIds.isEmpty) return;
+    try {
+      await Supabase.instance.client
+          .from('habits')
+          .delete()
+          .filter(
+            'id',
+            'in',
+            '(${habitIds.map((id) => '"$id"').join(',')})',
+          );
+    } catch (_) {
+      // ignore delete errors to keep UI responsive
+    }
+  }
+
+  Future<void> _unlinkRemovedHabits(List<String> habitIds) async {
+    if (habitIds.isEmpty) return;
+    try {
+      await Supabase.instance.client
+          .from('habits')
+          .update({
+            'routine_id': null,
+            'routine_habit_id': null,
+            'is_loose': true,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .filter(
+            'id',
+            'in',
+            '(${habitIds.map((id) => '"$id"').join(',')})',
+          );
+    } catch (_) {
+      // ignore unlink errors to keep UI responsive
+    }
+  }
+
+  Future<void> _loadActivities(String routineId) async {
+    final fetched = await _habitService.fetchActivities(routineId);
+    if (!mounted) return;
+    setState(() {
+      _activities = fetched;
+      _activitiesInitialized = true;
+      _loadingActivities = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F1114),
+      appBar: AppBar(
+        title: const Text('Routine Details'),
+        backgroundColor: const Color(0xFF0F1114),
+        surfaceTintColor: const Color(0xFF0F1114),
+        elevation: 0,
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFF49526B),
+        foregroundColor: Colors.white,
+        onPressed: () {
+          final bloc = context.read<RoutineBloc>();
+          final state = bloc.state;
+          if (state is RoutineLoaded) {
+            final maybe = state.routines
+                .where((r) => r.id == widget.routineId)
+                .cast<RoutineModel?>()
+                .firstWhere((r) => r != null, orElse: () => null);
+            if (maybe != null) {
+              _addActivity(context, maybe);
+            }
+          }
+        },
+        child: const Icon(Icons.add),
+      ),
+      body: BlocBuilder<RoutineBloc, RoutineState>(
+        builder: (context, state) {
+          if (state is RoutineLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (state is RoutineError) {
+            return Center(
+              child: Text(
+                'Error: ${state.message}',
+                style: const TextStyle(color: Colors.white),
+              ),
+            );
+          }
+          if (state is RoutineLoaded) {
+            final routine = state.routines
+                .where((r) => r.id == widget.routineId)
+                .cast<RoutineModel?>()
+                .firstWhere((r) => r != null, orElse: () => null);
+            if (routine == null) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Routine not found',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Back'),
+                    ),
+                  ],
+                ),
+              );
+            }
+            if (!_activitiesInitialized && !_loadingActivities) {
+              _loadingActivities = true;
+              _loadActivities(routine.id);
+              _pendingName = routine.name;
+              _pendingDescription = routine.description;
+            }
+
+            return Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _nameController
+                      ..text = _pendingName ?? routine.name,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Routine name',
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      filled: true,
+                      fillColor: const Color(0xFF3C4252),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onChanged: (v) => _pendingName = v,
+                    onSubmitted: (v) {
+                      final updated = routine.copyWith(
+                        name: v.trim().isEmpty ? routine.name : v.trim(),
+                      );
+                      context.read<RoutineBloc>().add(
+                        UpdateRoutineEvent(updated),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _descController
+                      ..text = _pendingDescription ?? routine.description ?? '',
+                    maxLines: 2,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Description (optional)',
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      filled: true,
+                      fillColor: const Color(0xFF3C4252),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onChanged: (v) => _pendingDescription = v,
+                    onSubmitted: (v) {
+                      final updated = routine.copyWith(
+                        description: v.trim().isEmpty ? null : v.trim(),
+                      );
+                      context.read<RoutineBloc>().add(
+                        UpdateRoutineEvent(updated),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Activities',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Total time: ${_totalMinutes()} min',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: _activities.isEmpty
+                        ? (_loadingActivities
+                            ? const Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'No activities yet',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Add your first activity'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF49526B),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: () => _addActivity(context, routine),
+                                  ),
+                                ],
+                              ))
+                        : ReorderableListView.builder(
+                            itemCount: _activities.length,
+                            onReorder: (oldIndex, newIndex) async {
+                              setState(() {
+                                if (newIndex > oldIndex) newIndex -= 1;
+                                final item = _activities.removeAt(oldIndex);
+                                _activities.insert(newIndex, item);
+                              });
+                              await _save(routine, _activities);
+                            },
+                            itemBuilder: (context, index) {
+                              final activity = _activities[index];
+                              return Card(
+                                key: ValueKey(activity['id']),
+                                color: const Color(0xFF1B1E23),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: ListTile(
+                                  onTap: () => _editActivity(context, routine, index),
+                                  leading: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        _formatTime(
+                                            activity['start_time'], context),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _formatTime(
+                                            activity['end_time'], context),
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  title: Text(
+                                    activity['name']?.toString() ??
+                                        activity['title']?.toString() ??
+                                        '',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      Chip(
+                                        label: Text(
+                                          activity['isGood'] == false
+                                              ? 'Bad'
+                                              : 'Good',
+                                        ),
+                                        backgroundColor:
+                                            activity['isGood'] == false
+                                                ? Colors.red.withOpacity(0.2)
+                                                : Colors.green.withOpacity(0.2),
+                                        labelStyle: TextStyle(
+                                          color: activity['isGood'] == false
+                                              ? Colors.redAccent
+                                              : Colors.greenAccent,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (activity['workOn'] == true)
+                                        const Chip(
+                                          label: Text('Work on'),
+                                          backgroundColor: Colors.blueGrey,
+                                          labelStyle:
+                                              TextStyle(color: Colors.white),
+                                        ),
+                                      Chip(
+                                        label: Text(
+                                          '${activity['minutes'] ?? ''} min',
+                                        ),
+                                        backgroundColor: Colors.white12,
+                                        labelStyle: const TextStyle(
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  trailing: IconButton(
+                                    icon: const Icon(
+                                      Icons.delete,
+                                      color: Colors.white,
+                                    ),
+                                    onPressed: () async {
+                                      final updated =
+                                          List<Map<String, dynamic>>.from(
+                                            _activities,
+                                          )..removeAt(index);
+                                      await _save(routine, updated);
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+  }
+}

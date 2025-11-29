@@ -1,0 +1,66 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Simple Supabase helper to upsert the current user's profile.
+class SupabaseProfileService {
+  SupabaseProfileService({SupabaseClient? client})
+      : _client = client ?? _tryGetClient();
+
+  final SupabaseClient? _client;
+
+  static SupabaseClient? _tryGetClient() {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> upsertProfile({
+    required String identityStatement,
+    required List<String> traits,
+    int? masteryTarget,
+  }) async {
+    final client = _client;
+    if (client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'email': user.email,
+      'identity_statement': identityStatement,
+      'traits': traits,
+      if (masteryTarget != null) 'mastery_target': masteryTarget,
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<Map<String, dynamic>?> fetchCurrentProfile() async {
+    final client = _client;
+    if (client == null) return null;
+    final user = client.auth.currentUser;
+    if (user == null) return null;
+    try {
+      final res = await client
+          .from('profiles')
+          .select()
+          .eq('id', user.id)
+          .maybeSingle();
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> updateMasteryTarget(int masteryTarget) async {
+    final client = _client;
+    if (client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'email': user.email,
+      'mastery_target': masteryTarget,
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+}
