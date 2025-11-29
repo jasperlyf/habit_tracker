@@ -43,6 +43,7 @@ dependencies:
   uuid: ^3.0.7
   supabase_flutter: ^2.10.3
   app_links: ^6.0.2
+  intl: ^0.18.1
 
 dev_dependencies:
   flutter_test:

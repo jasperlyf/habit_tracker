@@ -5,14 +5,17 @@ import 'package:uuid/uuid.dart';
 import '../../domain/entities/habit.dart';
 import '../../domain/repositories/habit_repository.dart';
 import '../models/habit_model.dart';
+import 'package:habit_tracker/features/history/data/supabase_history_service.dart';
 
 class HabitRepositoryImpl implements HabitRepository {
   HabitRepositoryImpl({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+      : _client = client ?? Supabase.instance.client,
+        _historyService = SupabaseHistoryService(client: client);
 
   final SupabaseClient _client;
   final _uuid = const Uuid();
   final List<Habit> _localStore = [];
+  final SupabaseHistoryService _historyService;
 
   HabitModel _fromDb(Map<String, dynamic> map, Set<String> completedToday) {
     final id = map['id'].toString();
@@ -107,6 +110,8 @@ class HabitRepositoryImpl implements HabitRepository {
       updatedAt: DateTime.now(),
     ));
     await _client.from('habits').insert(payload);
+    final newId = payload['id']?.toString() ?? habit.id;
+    await _historyService.logHabitCreate(newId, title: habit.name);
   }
 
   @override
@@ -123,15 +128,27 @@ class HabitRepositoryImpl implements HabitRepository {
         .update(payload)
         .eq('id', habit.id)
         .eq('user_id', user.id);
+    await _historyService.logHabitUpdate(habit.id, title: habit.name);
   }
 
   @override
   Future<void> deleteHabit(String id) async {
     final user = _client.auth.currentUser;
+    String? title;
+    if (user != null) {
+      final maybe = await _client
+          .from('habits')
+          .select('title')
+          .eq('id', id)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      title = maybe?['title']?.toString();
+    }
     if (user == null) {
       _localStore.removeWhere((h) => h.id == id);
       return;
     }
+    await _historyService.logHabitDelete(null, title: title);
     await _client.from('habits').delete().eq('id', id).eq('user_id', user.id);
     await _client.from('habit_logs').delete().eq('habit_id', id).eq('user_id', user.id);
   }
@@ -172,6 +189,8 @@ class HabitRepositoryImpl implements HabitRepository {
         .update({'completions': current + 1, 'updated_at': nowIso})
         .eq('id', id)
         .eq('user_id', user.id);
+    final title = maybe?['title']?.toString();
+    await _historyService.logHabitCheckin(id, title: title);
   }
 
   @override
