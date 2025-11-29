@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/features/routines/data/repositories/routine_repository_impl.dart';
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_bloc.dart';
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_event.dart';
 import 'package:habit_tracker/features/routines/presentation/views/routine_detail_page.dart';
+import 'package:habit_tracker/features/routines/presentation/views/routine_page.dart';
 import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/features/habits/presentation/bloc/habits_state.dart';
 import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
 import 'package:habit_tracker/features/habits/domain/entities/habit.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
+import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'create_habit_page.dart';
 
 class HabitsPage extends StatefulWidget {
@@ -20,7 +23,8 @@ class HabitsPage extends StatefulWidget {
 
 class _HabitsPageState extends State<HabitsPage> {
   final _routineRepo = RoutineRepositoryImpl();
-  RoutineModel? _morningRoutine;
+  final _routineHabitService = SupabaseRoutineHabitService();
+  List<_RoutineSchedule> _routineSchedules = [];
   bool _routineLoading = true;
   Map<String, String> _routineNames = {};
 
@@ -34,41 +38,43 @@ class _HabitsPageState extends State<HabitsPage> {
     setState(() => _routineLoading = true);
     final list = await _routineRepo.getRoutines();
     _routineNames = {for (final r in list) r.id: r.name};
-    _morningRoutine = list
-        .where((r) => r.name == 'Morning Routine')
-        .cast<RoutineModel?>()
-        .firstWhere((r) => r != null, orElse: () => null);
+    await _computeUpcomingRoutine(list);
     if (mounted) setState(() => _routineLoading = false);
   }
 
-  Future<void> _createMorningRoutine(BuildContext context) async {
-    final now = DateTime.now();
-    final routine = RoutineModel(
-      id: now.microsecondsSinceEpoch.toString(),
-      name: 'Morning Routine',
-      description: 'Start your day with intention.',
-      createdAt: now,
-      activities: const [],
-    );
-    await _routineRepo.addRoutine(routine);
-    _morningRoutine = routine;
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BlocProvider(
-          create: (_) =>
-              RoutineBloc(repository: RoutineRepositoryImpl())
-                ..add(LoadRoutines()),
-          child: RoutineDetailPage(routineId: routine.id),
-        ),
-      ),
-    );
-    await _loadRoutineStatus();
+  Future<void> _computeUpcomingRoutine(List<RoutineModel> routines) async {
+    final schedules = <_RoutineSchedule>[];
+    for (final r in routines) {
+      final activities = await _routineHabitService.fetchActivities(r.id);
+      DateTime? earliest;
+      for (final act in activities) {
+        final start = _parseStartTime(act['start_time']);
+        if (start == null) continue;
+        if (earliest == null || start.isBefore(earliest)) {
+          earliest = start;
+        }
+      }
+      schedules.add(_RoutineSchedule(routine: r, start: earliest));
+    }
+    schedules.sort((a, b) {
+      if (a.start == null && b.start == null) return 0;
+      if (a.start == null) return 1;
+      if (b.start == null) return -1;
+      return a.start!.compareTo(b.start!);
+    });
+    _routineSchedules = schedules;
   }
 
-  void _openMorningRoutine(BuildContext context) {
-    final routine = _morningRoutine;
-    if (routine == null) return;
+  DateTime? _parseStartTime(dynamic value) {
+    if (value is String) {
+      try {
+        return DateTime.parse(value);
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  void _openRoutine(BuildContext context, RoutineModel routine) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BlocProvider(
@@ -98,17 +104,60 @@ class _HabitsPageState extends State<HabitsPage> {
                 await _loadRoutineStatus();
               },
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 children: [
-                  _MorningRoutineCard(
-                    loading: _routineLoading,
-                    routine: _morningRoutine,
-                    onCreate: () => _createMorningRoutine(context),
-                    onOpen: () => _openMorningRoutine(context),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Routines',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => BlocProvider(
+                                  create: (_) => RoutineBloc(
+                                    repository: RoutineRepositoryImpl(),
+                                  )..add(LoadRoutines()),
+                                  child: Scaffold(
+                                    appBar: AppBar(
+                                      backgroundColor:
+                                          const Color(0xFF0F1114),
+                                      foregroundColor: Colors.white,
+                                      title: const Text('Routines'),
+                                      leading: BackButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(),
+                                      ),
+                                    ),
+                                    body: const RoutinePage(),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('View all'),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  _RoutineCarousel(
+                    loading: _routineLoading,
+                    schedules: _routineSchedules,
+                    onRoutineCreate: () => context.go('/main'),
+                    onRoutineOpen: (routine) => _openRoutine(context, routine),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
-                    'All Habits',
+                    'Habits',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -251,59 +300,226 @@ class _HabitsPageState extends State<HabitsPage> {
   }
 }
 
-class _MorningRoutineCard extends StatelessWidget {
+class _HeroCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final IconData icon;
   final bool loading;
-  final RoutineModel? routine;
-  final VoidCallback onCreate;
-  final VoidCallback onOpen;
+  final VoidCallback? onTap;
 
-  const _MorningRoutineCard({
+  const _HeroCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.icon,
     required this.loading,
-    required this.routine,
-    required this.onCreate,
-    required this.onOpen,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isSet = routine != null;
-    return Card(
-      color: isSet ? Colors.white : Colors.white10,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: isSet ? Colors.transparent : Colors.white24),
-      ),
-      child: ListTile(
-        leading: loading
-            ? const SizedBox(
-                width: 32,
-                height: 32,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Icon(
-                Icons.wb_sunny,
-                color: isSet ? Colors.orange : Colors.white54,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E222B),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: Colors.white),
+                ),
+                if (loading)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
-        title: Text(
-          'Morning Routine',
-          style: TextStyle(
-            color: isSet ? Colors.black87 : Colors.white70,
-            fontWeight: FontWeight.w700,
-          ),
+            ),
+            const SizedBox(height: 6),
+            if (subtitle.isNotEmpty)
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white70,
+                  height: 1.3,
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
         ),
-        subtitle: Text(
-          isSet
-              ? (routine!.description ?? 'Start your day with intention.')
-              : 'Set up a morning routine to group your wake-up habits.',
-          style: TextStyle(color: isSet ? Colors.black54 : Colors.white54),
-        ),
-        trailing: isSet
-            ? const Icon(Icons.chevron_right)
-            : const Icon(Icons.radio_button_unchecked, color: Colors.white38),
-        onTap: loading ? null : (isSet ? onOpen : onCreate),
       ),
     );
   }
+}
+
+class _HeaderBar extends StatelessWidget {
+  final VoidCallback onProfileTap;
+  const _HeaderBar({required this.onProfileTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          'Ascent',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const Spacer(),
+        IconButton(
+          icon: const Icon(Icons.person, size: 28),
+          onPressed: onProfileTap,
+        ),
+      ],
+    );
+  }
+}
+
+class _WeekStrip extends StatelessWidget {
+  final List<String> _days = const ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = now.weekday % 7;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(_days.length, (index) {
+        final isToday = index == today;
+        return Column(
+          children: [
+            Text(
+              _days[index],
+              style: TextStyle(
+                color: isToday ? Colors.black : Colors.black54,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Icon(
+              Icons.check,
+              size: 16,
+              color: isToday ? Colors.black : Colors.grey,
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _RoutineCarousel extends StatelessWidget {
+  final bool loading;
+  final List<_RoutineSchedule> schedules;
+  final VoidCallback onRoutineCreate;
+  final void Function(RoutineModel) onRoutineOpen;
+
+  const _RoutineCarousel({
+    super.key,
+    required this.loading,
+    required this.schedules,
+    required this.onRoutineCreate,
+    required this.onRoutineOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(12.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (schedules.isEmpty) {
+      return _HeroCard(
+        title: 'No routines',
+        subtitle: 'Create a routine to plan your day.',
+        accent: Colors.orange,
+        icon: Icons.wb_sunny,
+        loading: false,
+        onTap: onRoutineCreate,
+      );
+    }
+    return SizedBox(
+      height: 150,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: schedules.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          if (index == schedules.length) {
+            return SizedBox(
+              width: MediaQuery.of(context).size.width * 0.5,
+              child: _HeroCard(
+                title: 'Create Routine',
+                subtitle: '',
+                accent: Colors.blueGrey,
+                icon: Icons.add,
+                loading: false,
+                onTap: onRoutineCreate,
+              ),
+            );
+          }
+          final sched = schedules[index];
+          final start = sched.start;
+          final subtitle = start != null
+              ? 'Starts at ${TimeOfDay.fromDateTime(start).format(context)}'
+              : 'No time set';
+          return SizedBox(
+            width: MediaQuery.of(context).size.width * 0.6,
+            child: _HeroCard(
+              title: sched.routine.name,
+              subtitle: subtitle,
+              accent: Colors.orange,
+              icon: Icons.wb_sunny,
+              loading: false,
+              onTap: () => onRoutineOpen(sched.routine),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RoutineSchedule {
+  final RoutineModel routine;
+  final DateTime? start;
+  _RoutineSchedule({required this.routine, required this.start});
 }
 
 class _HabitCard extends StatelessWidget {

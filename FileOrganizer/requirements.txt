@@ -1,6 +1,0 @@
-transformers
-torch
-accelerate
-huggingface-hub
-python-dotenv
-safetensors

@@ -24,8 +24,13 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
 
   String _timeToIso(TimeOfDay t) {
     final now = DateTime.now();
-    final dt =
-        DateTime(now.year, now.month, now.day, t.hour, t.minute).toLocal();
+    final dt = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      t.hour,
+      t.minute,
+    ).toLocal();
     return dt.toIso8601String();
   }
 
@@ -74,25 +79,28 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
       activities: _activities
           .asMap()
           .entries
-          .map((entry) => {
-                'id': _uuid.v4(),
-                'habitId': null,
-                'name': entry.value,
-                'position': entry.key + 1,
-                'start_time': _timeToIso(TimeOfDay.now()),
-                'end_time': _timeToIso(
-                  TimeOfDay(
-                    hour: (TimeOfDay.now().hour +
-                            ((TimeOfDay.now().minute + 15) ~/ 60)) %
-                        24,
-                    minute: (TimeOfDay.now().minute + 15) % 60,
-                  ),
+          .map(
+            (entry) => {
+              'id': _uuid.v4(),
+              'habitId': null,
+              'name': entry.value,
+              'position': entry.key + 1,
+              'start_time': _timeToIso(TimeOfDay.now()),
+              'end_time': _timeToIso(
+                TimeOfDay(
+                  hour:
+                      (TimeOfDay.now().hour +
+                          ((TimeOfDay.now().minute + 15) ~/ 60)) %
+                      24,
+                  minute: (TimeOfDay.now().minute + 15) % 60,
                 ),
-                'isGood': true,
-                'workOn': false,
-                'minutes': 15,
-                'description': '',
-              })
+              ),
+              'isGood': true,
+              'workOn': false,
+              'minutes': 15,
+              'description': '',
+            },
+          )
           .toList(),
     );
 
