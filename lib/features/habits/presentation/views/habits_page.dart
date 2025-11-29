@@ -47,17 +47,19 @@ class _HabitsPageState extends State<HabitsPage> {
 
   Future<void> _computeUpcomingRoutine(List<RoutineModel> routines) async {
     final schedules = <_RoutineSchedule>[];
+    final reference = DateTime.now();
     for (final r in routines) {
       final activities = await _routineHabitService.fetchActivities(r.id);
-      DateTime? earliest;
+      DateTime? nextStart;
       for (final act in activities) {
         final start = _parseStartTime(act['start_time']);
-        if (start == null) continue;
-        if (earliest == null || start.isBefore(earliest)) {
-          earliest = start;
+        final normalized = _normalizeUpcomingStart(start, reference: reference);
+        if (normalized == null) continue;
+        if (nextStart == null || normalized.isBefore(nextStart)) {
+          nextStart = normalized;
         }
       }
-      schedules.add(_RoutineSchedule(routine: r, start: earliest));
+      schedules.add(_RoutineSchedule(routine: r, start: nextStart));
     }
     schedules.sort((a, b) {
       if (a.start == null && b.start == null) return 0;
@@ -71,10 +73,27 @@ class _HabitsPageState extends State<HabitsPage> {
   DateTime? _parseStartTime(dynamic value) {
     if (value is String) {
       try {
-        return DateTime.parse(value);
+        return DateTime.parse(value).toLocal();
       } catch (_) {}
     }
     return null;
+  }
+
+  DateTime? _normalizeUpcomingStart(DateTime? start, {DateTime? reference}) {
+    if (start == null) return null;
+    final local = start.toLocal();
+    final now = reference ?? DateTime.now();
+    var candidate = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      local.hour,
+      local.minute,
+    );
+    if (candidate.isBefore(now)) {
+      candidate = candidate.add(const Duration(days: 1));
+    }
+    return candidate;
   }
 
   Future<void> _openRoutine(BuildContext context, RoutineModel routine) async {
@@ -110,7 +129,10 @@ class _HabitsPageState extends State<HabitsPage> {
                 await _loadRoutineStatus();
               },
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 children: [
                   const SizedBox(height: 4),
                   Padding(
@@ -135,8 +157,7 @@ class _HabitsPageState extends State<HabitsPage> {
                                   )..add(LoadRoutines()),
                                   child: Scaffold(
                                     appBar: AppBar(
-                                      backgroundColor:
-                                          const Color(0xFF0F1114),
+                                      backgroundColor: const Color(0xFF0F1114),
                                       foregroundColor: Colors.white,
                                       title: const Text('Routines'),
                                       leading: BackButton(
@@ -170,7 +191,10 @@ class _HabitsPageState extends State<HabitsPage> {
                     children: [
                       const Text(
                         'Habits',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       TextButton(
                         onPressed: () {
@@ -205,8 +229,16 @@ class _HabitsPageState extends State<HabitsPage> {
                         const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final h = habits[index];
-                      final routineName =
-                          h.routineId != null ? _routineNames[h.routineId] : null;
+                      final routineName = h.routineId != null
+                          ? _routineNames[h.routineId]
+                          : null;
+                      final masteryTarget = h.masteryTarget <= 0
+                          ? 1
+                          : h.masteryTarget;
+                      final progressValue = (h.completions / masteryTarget)
+                          .clamp(0.0, 1.0)
+                          .toDouble();
+                      final hasResponse = h.response.trim().isNotEmpty;
                       return Card(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -219,25 +251,42 @@ class _HabitsPageState extends State<HabitsPage> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(h.response),
+                              if (hasResponse) ...[
+                                Text(h.response),
+                                const SizedBox(height: 2),
+                              ],
+                              if (h.routineId != null)
+                                Text(
+                                  (routineName?.isNotEmpty ?? false)
+                                      ? routineName!
+                                      : h.routineId!,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: Colors.grey),
+                                )
+                              else
+                                const Text(
+                                  'Loose habit',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              const SizedBox(height: 4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: progressValue,
+                                  minHeight: 6,
+                                  backgroundColor: Colors.grey.shade200,
+                                  valueColor: const AlwaysStoppedAnimation(
+                                    Color(0xFF4CAF50),
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 4),
                               Text(
-                                'Progress: ${h.completions}/${h.masteryTarget}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                '${h.completions}/${h.masteryTarget} • ${(progressValue * 100).toStringAsFixed(0)}%',
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: Colors.grey),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                h.routineId == null
-                                    ? 'Loose habit'
-                                    : 'Routine: ${routineName ?? h.routineId}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: Colors.grey),
-                              ),
+                              const SizedBox(height: 4),
                             ],
                           ),
                           leading: CircleAvatar(
@@ -251,37 +300,22 @@ class _HabitsPageState extends State<HabitsPage> {
                                   : Colors.black54,
                             ),
                           ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(
-                                  h.completedToday
-                                      ? Icons.check_circle
-                                      : Icons.check,
-                                  color: h.completedToday
-                                      ? Colors.grey
-                                      : Colors.green,
-                                ),
-                                onPressed: h.completedToday
-                                    ? null
-                                    : () {
-                                        context.read<HabitsBloc>().add(
-                                              MarkComplete(h.id),
-                                            );
-                                      },
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  h.isFocused ? Icons.star : Icons.star_border,
-                                ),
-                                onPressed: () {
-                                  context.read<HabitsBloc>().add(
-                                    ToggleFocus(h.id),
-                                  );
-                                },
-                              ),
-                            ],
+                          trailing: IconButton(
+                            icon: Icon(
+                              h.completedToday
+                                  ? Icons.check_circle
+                                  : Icons.check,
+                              color: h.completedToday
+                                  ? Colors.grey
+                                  : Colors.green,
+                            ),
+                            onPressed: h.completedToday
+                                ? null
+                                : () {
+                                    context.read<HabitsBloc>().add(
+                                      MarkComplete(h.id),
+                                    );
+                                  },
                           ),
                           onTap: () {
                             Navigator.of(context).push(
@@ -324,12 +358,18 @@ class _HabitsPageState extends State<HabitsPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.check, color: Colors.white),
-              title: const Text('Create habit', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Create habit',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () => Navigator.of(ctx).pop('habit'),
             ),
             ListTile(
               leading: const Icon(Icons.repeat, color: Colors.white),
-              title: const Text('Create routine', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Create routine',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () => Navigator.of(ctx).pop('routine'),
             ),
           ],
@@ -340,16 +380,17 @@ class _HabitsPageState extends State<HabitsPage> {
     if (!mounted || choice == null) return;
     if (choice == 'habit') {
       final bloc = context.read<HabitsBloc>();
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const CreateHabitPage()),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const CreateHabitPage()));
       bloc.add(LoadHabits());
     } else if (choice == 'routine') {
       final created = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
             create: (_) =>
-                RoutineBloc(repository: RoutineRepositoryImpl())..add(LoadRoutines()),
+                RoutineBloc(repository: RoutineRepositoryImpl())
+                  ..add(LoadRoutines()),
             child: const CreateRoutinePage(),
           ),
         ),
@@ -454,9 +495,9 @@ class _HeaderBar extends StatelessWidget {
       children: [
         Text(
           'Ascent',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const Spacer(),
         IconButton(

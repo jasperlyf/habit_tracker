@@ -43,20 +43,74 @@ class SupabaseHistoryService {
   Future<void> logRoutineDelete(String routineId, {String? title}) async =>
       _log(logType: 'routine_delete', routineId: routineId, title: title);
 
-  Future<void> logHabitCreate(String habitId, {String? title}) async {
-    await _log(logType: 'habit_create', habitId: habitId, title: title);
+  String _habitTitle(String habitId, String? title) {
+    final trimmed = title?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return 'Habit ID: $habitId';
+    }
+    return '$trimmed (ID: $habitId)';
   }
 
-  Future<void> logHabitUpdate(String habitId, {String? title}) async {
-    await _log(logType: 'habit_update', habitId: habitId, title: title);
+  Future<void> logHabitCreate(String habitId, {String? title}) async =>
+      _log(
+        logType: 'habit_create',
+        habitId: habitId,
+        title: _habitTitle(habitId, title),
+      );
+
+  Future<void> logHabitUpdate(String habitId, {String? title}) async =>
+      _log(
+        logType: 'habit_update',
+        habitId: habitId,
+        title: _habitTitle(habitId, title),
+      );
+
+  Future<void> logHabitDelete(String habitId, {String? title}) async =>
+      _log(
+        logType: 'habit_delete',
+        title: _habitTitle(habitId, title),
+      );
+
+  Future<void> logHabitCheckin(String habitId, {String? title}) async =>
+      _log(logType: 'habit_checkin', habitId: habitId, title: title);
+
+  Future<bool> clearLogs() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    try {
+      await _client.from('habit_logs').delete().eq('user_id', user.id);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<void> logHabitDelete(String? habitId, {String? title}) async {
-    await _log(logType: 'habit_delete', habitId: habitId, title: title);
+  Future<void> detachHabitLogs(String habitId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await _client
+          .from('habit_logs')
+          .update({'habit_id': null})
+          .eq('habit_id', habitId)
+          .eq('user_id', user.id);
+    } catch (_) {
+      // ignore detachment errors
+    }
   }
 
-  Future<void> logHabitCheckin(String habitId, {String? title}) async {
-    await _log(logType: 'habit_checkin', habitId: habitId, title: title);
+  Future<void> detachRoutineLogs(String routineId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await _client
+          .from('habit_logs')
+          .update({'routine_id': null})
+          .eq('routine_id', routineId)
+          .eq('user_id', user.id);
+    } catch (_) {
+      // ignore detachment errors
+    }
   }
 
   Future<List<HabitLog>> fetchLogs() async {

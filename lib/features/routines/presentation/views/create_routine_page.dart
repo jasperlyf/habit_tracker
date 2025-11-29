@@ -30,8 +30,8 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
       now.day,
       t.hour,
       t.minute,
-    ).toLocal();
-    return dt.toIso8601String();
+    );
+    return dt.toUtc().toIso8601String();
   }
 
   @override

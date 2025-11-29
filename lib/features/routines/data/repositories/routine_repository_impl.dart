@@ -2,7 +2,6 @@ import '../../data/models/routine_model.dart';
 import '../../domain/repositories/routine_repository.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_service.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
-import 'package:habit_tracker/models/routine.dart' as supa;
 import 'package:habit_tracker/features/history/data/supabase_history_service.dart';
 
 class RoutineRepositoryImpl implements RoutineRepository {
@@ -39,37 +38,18 @@ class RoutineRepositoryImpl implements RoutineRepository {
   @override
   Future<void> deleteRoutine(String id) async {
     await _logRoutineDelete(id);
+    await _historyService.detachRoutineLogs(id);
     await _service.deleteRoutine(localId: id, title: '');
   }
 
   @override
   Future<List<RoutineModel>> getRoutines() async {
-    final res = await _service.fetchRoutines();
-    return res
-        .map(
-          (r) => RoutineModel(
-            id: r.id,
-            name: r.title,
-            description: r.description,
-            createdAt: r.createdAt,
-            activities: const [],
-          ),
-        )
-        .toList();
+    return _service.fetchRoutines();
   }
 
   @override
   Future<void> updateRoutine(RoutineModel routine) async {
-    await _service.updateRoutine(
-      supa.Routine(
-        id: routine.id,
-        userId: '', // user context handled in service
-        title: routine.name,
-        description: routine.description,
-        icon: null,
-        createdAt: routine.createdAt,
-      ),
-    );
+    await _service.updateRoutine(routine);
     await _historyService.logRoutineUpdate(routine.id, title: routine.name);
   }
 
@@ -79,7 +59,7 @@ class RoutineRepositoryImpl implements RoutineRepository {
       final list = await _service.fetchRoutines();
       title = list
           .where((r) => r.id == id)
-          .map((r) => r.title)
+          .map((r) => r.name)
           .cast<String?>()
           .firstWhere((e) => e != null, orElse: () => null);
     } catch (_) {}

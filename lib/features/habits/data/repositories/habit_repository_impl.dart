@@ -148,9 +148,9 @@ class HabitRepositoryImpl implements HabitRepository {
       _localStore.removeWhere((h) => h.id == id);
       return;
     }
-    await _historyService.logHabitDelete(null, title: title);
+    await _historyService.logHabitDelete(id, title: title);
+    await _historyService.detachHabitLogs(id);
     await _client.from('habits').delete().eq('id', id).eq('user_id', user.id);
-    await _client.from('habit_logs').delete().eq('habit_id', id).eq('user_id', user.id);
   }
 
   @override

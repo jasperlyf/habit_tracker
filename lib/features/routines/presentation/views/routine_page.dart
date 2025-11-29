@@ -5,7 +5,6 @@ import '../bloc/routine_bloc.dart';
 import '../bloc/routine_event.dart';
 import '../bloc/routine_state.dart';
 import '../../data/models/routine_model.dart';
-import '../../data/supabase_routine_service.dart';
 import 'routine_detail_page.dart';
 
 class RoutinePage extends StatefulWidget {
@@ -16,7 +15,6 @@ class RoutinePage extends StatefulWidget {
 }
 
 class _RoutinePageState extends State<RoutinePage> {
-  final _supabaseService = SupabaseRoutineService();
 
   Future<void> _openCreate(
     BuildContext context, {
@@ -202,10 +200,6 @@ class _RoutinePageState extends State<RoutinePage> {
                                     context
                                         .read<RoutineBloc>()
                                         .add(DeleteRoutineEvent(r.id));
-                                    await _supabaseService.deleteRoutine(
-                                      localId: r.id,
-                                      title: r.name,
-                                    );
                                   }
                                 },
                               ),

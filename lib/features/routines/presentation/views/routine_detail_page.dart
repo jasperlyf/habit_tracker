@@ -32,9 +32,8 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
 
   String _timeToIso(TimeOfDay t) {
     final now = DateTime.now();
-    final dt =
-        DateTime(now.year, now.month, now.day, t.hour, t.minute).toLocal();
-    return dt.toIso8601String();
+    final dt = DateTime(now.year, now.month, now.day, t.hour, t.minute);
+    return dt.toUtc().toIso8601String();
   }
 
   void _openEdit(BuildContext context) {
@@ -137,6 +136,25 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     });
   }
 
+  String? _validateActivityTimeline(List<Map<String, dynamic>> list) {
+    int? previousEndMinutes;
+    for (final activity in list) {
+      final start = _parseTime(activity['start_time']);
+      final end = _parseTime(activity['end_time']);
+      if (start == null || end == null) continue;
+      final startMinutes = start.hour * 60 + start.minute;
+      final endMinutes = end.hour * 60 + end.minute;
+      if (endMinutes <= startMinutes) {
+        return 'Each activity must end after it starts.';
+      }
+      if (previousEndMinutes != null && startMinutes <= previousEndMinutes) {
+        return 'Activities must have unique times and occur one after another.';
+      }
+      previousEndMinutes = endMinutes;
+    }
+    return null;
+  }
+
   String _earliestStart(BuildContext context) {
     TimeOfDay? earliest;
     for (final a in _activities) {
@@ -176,9 +194,9 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     final nameCtrl = TextEditingController();
 
     // Default start from last activity end time; otherwise now.
-    TimeOfDay start =
-        _parseTime(_activities.isNotEmpty ? _activities.last['end_time'] : null) ??
-            TimeOfDay.now();
+    final lastEnd =
+        _parseTime(_activities.isNotEmpty ? _activities.last['end_time'] : null);
+    TimeOfDay start = lastEnd != null ? _addMinutes(lastEnd, 1) : TimeOfDay.now();
     TimeOfDay end = _addMinutes(start, 5);
 
     final result = await showModalBottomSheet<Map<String, dynamic>>(
@@ -477,7 +495,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
   TimeOfDay? _parseTime(dynamic value) {
     if (value is String && value.contains(':')) {
       try {
-        final dt = DateTime.parse(value);
+        final dt = DateTime.parse(value).toLocal();
         return TimeOfDay(hour: dt.hour, minute: dt.minute);
       } catch (_) {
         final parts = value.split(':');
@@ -501,15 +519,16 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         .toSet();
     final normalized = List<Map<String, dynamic>>.from(activities);
     final habitsToRemove = <String>[];
-    // sort by start time if available
-    normalized.sort((a, b) {
-      final ta = _parseTime(a['start_time']);
-      final tb = _parseTime(b['start_time']);
-      if (ta == null || tb == null) return 0;
-      final ma = ta.hour * 60 + ta.minute;
-      final mb = tb.hour * 60 + tb.minute;
-      return ma.compareTo(mb);
-    });
+    _sortActivitiesByStart(normalized);
+    final validationError = _validateActivityTimeline(normalized);
+    if (validationError != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(validationError)),
+        );
+      }
+      return;
+    }
     for (var i = 0; i < normalized.length; i++) {
       final workOn = normalized[i]['workOn'] == true ||
           normalized[i]['isConvertibleToHabit'] == true ||

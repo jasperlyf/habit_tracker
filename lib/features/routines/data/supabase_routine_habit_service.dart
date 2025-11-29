@@ -155,4 +155,85 @@ class SupabaseRoutineHabitService {
     }
     return _uuid.v4();
   }
+
+  Future<Map<String, dynamic>?> fetchHabitActivity(
+      String routineId, String habitId) async {
+    final client = _client;
+    if (client == null) return null;
+    final res = await client
+        .from('routine_habits')
+        .select()
+        .eq('routine_id', routineId)
+        .eq('habit_id', habitId)
+        .maybeSingle();
+    if (res == null) return null;
+    final map = Map<String, dynamic>.from(res as Map);
+    return {
+      'id': map['id']?.toString(),
+      'habitId': map['habit_id']?.toString(),
+      'name': map['name'] ?? map['title'],
+      'description': map['description'],
+      'start_time': map['start_time'],
+      'end_time': map['end_time'],
+      'position': map['position'],
+    };
+  }
+
+  Future<String> attachHabitToRoutine({
+    required String routineId,
+    required String habitId,
+    required String title,
+    String? description,
+    required String startIso,
+    required String endIso,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase client unavailable');
+    }
+    final id = _uuid.v4();
+    final position = await _nextPosition(routineId);
+    await client.from('routine_habits').insert({
+      'id': id,
+      'routine_id': routineId,
+      'habit_id': habitId,
+      'name': title,
+      'description': description,
+      'start_time': startIso,
+      'end_time': endIso,
+      'is_good_activity': true,
+      'is_convertible_to_habit': true,
+      'position': position,
+    });
+    return id;
+  }
+
+  Future<void> removeHabitFromRoutine(
+      String routineId, String habitId) async {
+    final client = _client;
+    if (client == null) return;
+    await client
+        .from('routine_habits')
+        .delete()
+        .eq('routine_id', routineId)
+        .eq('habit_id', habitId);
+  }
+
+  Future<int> _nextPosition(String routineId) async {
+    final client = _client;
+    if (client == null) return 1;
+    try {
+      final res = await client
+          .from('routine_habits')
+          .select('position')
+          .eq('routine_id', routineId)
+          .order('position', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      final pos = (res?['position'] as int?) ?? 0;
+      return pos + 1;
+    } catch (_) {
+      return 1;
+    }
+  }
 }

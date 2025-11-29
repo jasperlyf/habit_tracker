@@ -1,4 +1,4 @@
-import 'package:habit_tracker/models/routine.dart';
+import 'models/routine_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseRoutineService {
@@ -15,7 +15,17 @@ class SupabaseRoutineService {
     }
   }
 
-  Future<List<Routine>> fetchRoutines() async {
+  RoutineModel _fromMap(Map<String, dynamic> map) {
+    return RoutineModel(
+      id: map['id'].toString(),
+      name: (map['title'] ?? map['name'] ?? '').toString(),
+      description: map['description']?.toString(),
+      createdAt: DateTime.parse(map['created_at'].toString()),
+      activities: const [],
+    );
+  }
+
+  Future<List<RoutineModel>> fetchRoutines() async {
     final client = _client;
     if (client == null) return [];
     final user = client.auth.currentUser;
@@ -26,11 +36,11 @@ class SupabaseRoutineService {
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
     return (res as List<dynamic>)
-        .map((m) => Routine.fromMap(m as Map<String, dynamic>))
+        .map((m) => _fromMap(m as Map<String, dynamic>))
         .toList();
   }
 
-  Future<Routine?> createRoutine({
+  Future<RoutineModel?> createRoutine({
     required String title,
     String? description,
     String? icon,
@@ -46,7 +56,7 @@ class SupabaseRoutineService {
       'icon': icon,
     }).select().maybeSingle();
     if (res == null) return null;
-    return Routine.fromMap(res);
+    return _fromMap(res);
   }
 
   Future<void> deleteRoutine({
@@ -77,7 +87,7 @@ class SupabaseRoutineService {
     }
   }
 
-  Future<void> updateRoutine(Routine routine) async {
+  Future<void> updateRoutine(RoutineModel routine) async {
     final client = _client;
     if (client == null) return;
     final user = client.auth.currentUser;
@@ -86,14 +96,32 @@ class SupabaseRoutineService {
       await client
           .from('routines')
           .update({
-            'title': routine.title,
+            'title': routine.name,
             'description': routine.description,
-            'icon': routine.icon,
+            'icon': null,
           })
           .eq('id', routine.id)
           .eq('user_id', user.id);
     } catch (_) {
       // ignore
+    }
+  }
+
+  Future<String?> fetchRoutineTitle(String routineId) async {
+    final client = _client;
+    if (client == null) return null;
+    final user = client.auth.currentUser;
+    if (user == null) return null;
+    try {
+      final res = await client
+          .from('routines')
+          .select('title')
+          .eq('id', routineId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      return res?['title']?.toString();
+    } catch (_) {
+      return null;
     }
   }
 }
