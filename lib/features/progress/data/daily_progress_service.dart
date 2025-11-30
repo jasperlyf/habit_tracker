@@ -92,6 +92,40 @@ class DailyProgressService {
       '${day.year.toString().padLeft(4, '0')}-'
       '${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
+
+  Future<Map<DateTime, DailyProgressEntry>> fetchSummaries({
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return {};
+    if (!start.isBefore(end)) return {};
+    final normalizedStart = DateTime(start.year, start.month, start.day);
+    final normalizedEnd = DateTime(end.year, end.month, end.day);
+    final startKey = _formatDay(normalizedStart);
+    final endKey = _formatDay(normalizedEnd);
+    final res = await _client
+        .from('daily_progress')
+        .select('day,total_habits,completed_habits')
+        .eq('user_id', user.id)
+        .gte('day', startKey)
+        .lt('day', endKey);
+    final summaries = <DateTime, DailyProgressEntry>{};
+    for (final raw in res as List) {
+      final data = Map<String, dynamic>.from(raw as Map);
+      final dayRaw = data['day']?.toString();
+      if (dayRaw == null) continue;
+      final parsed = DateTime.tryParse(dayRaw);
+      if (parsed == null) continue;
+      final normalized = DateTime(parsed.year, parsed.month, parsed.day);
+      summaries[normalized] = DailyProgressEntry(
+        day: normalized,
+        totalHabits: (data['total_habits'] as int?) ?? 0,
+        completedHabits: (data['completed_habits'] as int?) ?? 0,
+      );
+    }
+    return summaries;
+  }
 }
 
 class _EntriesSnapshot {
@@ -107,4 +141,16 @@ class _EntriesSnapshot {
 
   factory _EntriesSnapshot.empty() =>
       _EntriesSnapshot(details: const [], completed: 0, total: 0);
+}
+
+class DailyProgressEntry {
+  final DateTime day;
+  final int totalHabits;
+  final int completedHabits;
+
+  const DailyProgressEntry({
+    required this.day,
+    required this.totalHabits,
+    required this.completedHabits,
+  });
 }

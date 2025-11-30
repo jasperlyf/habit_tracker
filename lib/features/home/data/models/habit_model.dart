@@ -21,6 +21,7 @@ class HabitModel extends Habit {
     super.masteryTarget,
     super.startTime,
     super.endTime,
+    super.mood,
     required super.createdAt,
     required super.updatedAt,
   });
@@ -52,6 +53,7 @@ class HabitModel extends Habit {
       endTime: map['endTime'] != null
           ? DateTime.parse(map['endTime'] as String)
           : null,
+      mood: map['mood'] as String?,
       createdAt: DateTime.parse(map['createdAt'] as String),
       updatedAt: DateTime.parse(map['updatedAt'] as String),
     );
@@ -76,6 +78,7 @@ class HabitModel extends Habit {
       'masteryTarget': masteryTarget,
       'startTime': startTime?.toIso8601String(),
       'endTime': endTime?.toIso8601String(),
+      'mood': mood,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };

@@ -54,6 +54,7 @@ class SupabaseRoutineHabitService {
     // activity is marked convertible to a habit and no habitId exists, we
     // create a habit to obtain an id.
     final payload = <Map<String, dynamic>>[];
+    final moodUpdates = <Map<String, String?>>[];
     for (final raw in activities) {
       final id = raw['id']?.toString();
       final routineHabitId = (id != null && id.length == 36) ? id : _uuid.v4();
@@ -78,6 +79,11 @@ class SupabaseRoutineHabitService {
         );
       }
 
+      final mood = _moodFromFlag(raw['isGood']);
+      if (habitId != null && habitId.isNotEmpty && mood != null) {
+        moodUpdates.add({'id': habitId, 'mood': mood});
+      }
+
       payload.add({
         'id': routineHabitId,
         'routine_id': routineId,
@@ -95,6 +101,14 @@ class SupabaseRoutineHabitService {
     await client.from('routine_habits').delete().eq('routine_id', routineId);
     if (payload.isNotEmpty) {
       await client.from('routine_habits').insert(payload);
+    }
+    for (final update in moodUpdates) {
+      final habitId = update['id'];
+      if (habitId == null) continue;
+      await client
+          .from('habits')
+          .update({'mood': update['mood']})
+          .eq('id', habitId);
     }
   }
 
@@ -127,6 +141,7 @@ class SupabaseRoutineHabitService {
             'is_loose': false,
             'start_time': activity['start_time'],
             'end_time': activity['end_time'],
+            'mood': _moodFromFlag(activity['isGood']),
             'created_at': now,
             'updated_at': now,
           })
@@ -239,3 +254,8 @@ class SupabaseRoutineHabitService {
     }
   }
 }
+  String? _moodFromFlag(dynamic raw) {
+    if (raw == null) return 'neutral';
+    if (raw == true) return 'good';
+    return 'bad';
+  }

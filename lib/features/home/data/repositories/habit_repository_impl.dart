@@ -68,6 +68,7 @@ class HabitRepositoryImpl implements HabitRepository {
       masteryTarget: (map['mastery_target'] as int?) ?? 21,
       startTime: startTime,
       endTime: endTime,
+      mood: map['mood']?.toString(),
       createdAt: DateTime.parse(map['created_at'].toString()),
       updatedAt: DateTime.parse(map['updated_at'].toString()),
     );
@@ -105,6 +106,7 @@ class HabitRepositoryImpl implements HabitRepository {
       'mastery_target': habit.masteryTarget,
       'start_time': start.toUtc().toIso8601String(),
       'end_time': end.toUtc().toIso8601String(),
+      'mood': habit.mood,
       'created_at': habit.createdAt.toIso8601String(),
       'updated_at': habit.updatedAt.toIso8601String(),
     };

@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:habit_tracker/features/history/data/supabase_history_service.dart';
 import 'package:habit_tracker/features/home/domain/repositories/habit_repository.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_state.dart';
+import 'package:habit_tracker/features/progress/data/daily_progress_service.dart';
 
 class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key});
@@ -14,6 +17,7 @@ class ProgressPage extends StatefulWidget {
 
 class _ProgressPageState extends State<ProgressPage> {
   final _historyService = SupabaseHistoryService();
+  final _dailyProgressService = DailyProgressService();
   Future<_ProgressData>? _progressFuture;
 
   @override
@@ -36,6 +40,10 @@ class _ProgressPageState extends State<ProgressPage> {
     final endOfWeek = startOfWeek.add(const Duration(days: 7));
     final weekCounts =
         await _historyService.fetchCheckinCounts(startOfWeek, endOfWeek);
+    final weekSummaries = await _dailyProgressService.fetchSummaries(
+      start: startOfWeek,
+      end: endOfWeek,
+    );
     final todayKey = DateTime(now.year, now.month, now.day);
     if (completed > 0) {
       if ((weekCounts[todayKey] ?? 0) < completed) {
@@ -49,8 +57,17 @@ class _ProgressPageState extends State<ProgressPage> {
       final day = startOfWeek.add(Duration(days: index));
       final key = DateTime(day.year, day.month, day.day);
       final label = _weekdayLabel(day);
-      final value = weekCounts[key] ?? 0;
-      return _DayStat(label: label, count: value, date: day);
+      final summary = weekSummaries[key];
+      final totalForDay = summary?.totalHabits ?? total;
+      final fallbackCount = weekCounts[key] ?? 0;
+      final completedForDay =
+          summary?.completedHabits ?? math.min(fallbackCount, totalForDay);
+      return _DayStat(
+        label: label,
+        completed: completedForDay,
+        total: totalForDay,
+        date: day,
+      );
     });
     return _ProgressData(
       totalHabits: total,
@@ -129,6 +146,11 @@ class _ProgressPageState extends State<ProgressPage> {
                         ?.copyWith(color: Colors.white60),
                   ),
                   const SizedBox(height: 24),
+                  _ProgressHeroCard(
+                    totalHabits: data.totalHabits,
+                    completed: data.completedToday,
+                  ),
+                  const SizedBox(height: 20),
                   _WeeklyChartCard(
                     stats: data.week,
                     weekStart: data.weekStart,
@@ -208,14 +230,86 @@ class _ProgressData {
   });
 }
 
+class _ProgressHeroCard extends StatelessWidget {
+  final int totalHabits;
+  final int completed;
+
+  const _ProgressHeroCard({
+    required this.totalHabits,
+    required this.completed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = totalHabits == 0 ? 0.0 : completed / totalHabits;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A84FF), Color(0xFF5AC8FA)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.bolt, color: Colors.white),
+              SizedBox(width: 8),
+              Text(
+                'Today',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '$completed of $totalHabits habits checked in',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: percent.clamp(0, 1),
+              minHeight: 10,
+              backgroundColor: Colors.white24,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            percent == 0
+                ? 'No check-ins yet'
+                : '${(percent * 100).round()}% complete',
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DayStat {
   final String label;
-  final int count;
+  final int completed;
+  final int total;
   final DateTime date;
 
   const _DayStat({
     required this.label,
-    required this.count,
+    required this.completed,
+    required this.total,
     required this.date,
   });
 }
@@ -231,15 +325,17 @@ class _WeeklyChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxCount = stats.fold<int>(0, (max, stat) => stat.count > max ? stat.count : max);
     final rangeLabel = _formatDateRange(weekStart, weekStart.add(const Duration(days: 6)));
     const chartHeight = 140.0;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F2229),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white12),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1C1F27), Color(0xFF14161C)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,13 +367,15 @@ class _WeeklyChartCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: stats.map((stat) {
-                final ratio = maxCount == 0 ? 0.0 : stat.count / maxCount;
+                final percent =
+                    stat.total == 0 ? 0.0 : stat.completed / stat.total;
+                final percentLabel = '${(percent * 100).round()}%';
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Text(
-                        stat.count.toString(),
+                        percentLabel,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontWeight: FontWeight.w600,
@@ -288,7 +386,7 @@ class _WeeklyChartCard extends StatelessWidget {
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: FractionallySizedBox(
-                            heightFactor: ratio,
+                            heightFactor: percent,
                             alignment: Alignment.bottomCenter,
                             child: Container(
                               width: 18,
@@ -360,11 +458,14 @@ class _MonthlyCalendarCard extends StatelessWidget {
     final monthLabel = '${_monthLabel(monthStart.month)} ${monthStart.year}';
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F2229),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white12),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1C1F27), Color(0xFF14161C)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

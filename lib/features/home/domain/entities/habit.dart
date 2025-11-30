@@ -19,6 +19,7 @@ class Habit extends Equatable {
   final int masteryTarget;
   final DateTime? startTime;
   final DateTime? endTime;
+  final String? mood;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -40,6 +41,7 @@ class Habit extends Equatable {
     this.masteryTarget = 21,
     this.startTime,
     this.endTime,
+    this.mood,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -62,6 +64,7 @@ class Habit extends Equatable {
     int? masteryTarget,
     DateTime? startTime,
     DateTime? endTime,
+    String? mood,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -83,6 +86,7 @@ class Habit extends Equatable {
       masteryTarget: masteryTarget ?? this.masteryTarget,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
+      mood: mood ?? this.mood,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -107,6 +111,7 @@ class Habit extends Equatable {
     masteryTarget,
     startTime,
     endTime,
+    mood,
     createdAt,
     updatedAt,
   ];

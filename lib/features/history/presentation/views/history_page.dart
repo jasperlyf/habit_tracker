@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:habit_tracker/features/history/data/supabase_history_service.dart';
@@ -93,6 +95,9 @@ class _HistoryPageState extends State<HistoryPage> {
         .join(' ');
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   Widget build(BuildContext context) {
     final titleStyle = Theme.of(context)
@@ -149,75 +154,70 @@ class _HistoryPageState extends State<HistoryPage> {
                   return RefreshIndicator(
                     onRefresh: _refresh,
                     child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 20,
+                      ),
                       itemCount: data.length,
                       itemBuilder: (context, index) {
                         final log = data[index];
-                        final created = DateFormat.yMMMd()
-                            .add_jm()
-                            .format(log.createdAt.toLocal());
+                        final createdLocal = log.createdAt.toLocal();
                         final type = _humanizeLogType(log.logType);
                         final title = log.title ?? '';
                         final isCompleted =
                             log.logType == 'habit_checkin' && log.habitId != null;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            color: const Color(0xFF1F2229),
-                            border: Border.all(color: Colors.white12),
-                          ),
-                          child: Column(
+                        final showDateLabel = index == 0 ||
+                            !_isSameDay(
+                              createdLocal,
+                              data[index - 1].createdAt.toLocal(),
+                            );
+                        final dateLabel =
+                            DateFormat('EEE, MMM d').format(createdLocal);
+                        final timeLabel = DateFormat.jm().format(createdLocal);
+                        final showTopConnector = index != 0;
+                        final showBottomConnector = index != data.length - 1;
+                        return IntrinsicHeight(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    type,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 16,
+                              SizedBox(
+                                width: 82,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (showDateLabel)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 4),
+                                        child: Text(
+                                          dateLabel,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    Text(
+                                      timeLabel,
+                                      style: const TextStyle(
+                                        color: Colors.white38,
+                                        fontSize: 12,
+                                      ),
                                     ),
-                                  ),
-                                  if (isCompleted)
-                                    const Icon(Icons.check_circle,
-                                        color: Color(0xFF34C759)),
-                                ],
-                              ),
-                              if (title.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    title,
-                                    style: const TextStyle(color: Colors.white70),
-                                  ),
-                                ),
-                              if (log.habitId != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    'Habit id: ${log.habitId}',
-                                    style: const TextStyle(color: Colors.white54),
-                                  ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  'Routine id: ${log.routineId ?? '-'}',
-                                  style: const TextStyle(color: Colors.white54),
+                                  ],
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  'Logged $created',
-                                  style: const TextStyle(
-                                    color: Colors.white38,
-                                    fontSize: 12,
-                                  ),
+                              _TimelineNode(
+                                showTop: showTopConnector,
+                                showBottom: showBottomConnector,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _HistoryEntryCard(
+                                  type: type,
+                                  title: title,
+                                  habitId: log.habitId,
+                                  routineId: log.routineId,
+                                  isCompleted: isCompleted,
                                 ),
                               ),
                             ],
@@ -251,8 +251,16 @@ class _MonthlySummary extends StatelessWidget {
             .length;
         return Container(
           width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 20),
           padding: const EdgeInsets.all(20),
-          color: const Color(0xFF1C1F27),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFF9F0A), Color(0xFFFF453A)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -263,24 +271,181 @@ class _MonthlySummary extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 '$completed completed check-ins this month',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 4),
               const Text(
-                'Detailed habit recap coming soon',
-                style: TextStyle(color: Colors.white54),
+                'Keep the momentum going.',
+                style: TextStyle(color: Colors.white70),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _TimelineNode extends StatelessWidget {
+  final bool showTop;
+  final bool showBottom;
+
+  const _TimelineNode({
+    required this.showTop,
+    required this.showBottom,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 28,
+      child: CustomPaint(
+        painter: _TimelinePainter(
+          showTop: showTop,
+          showBottom: showBottom,
+        ),
+      ),
+    );
+  }
+}
+
+class _TimelinePainter extends CustomPainter {
+  final bool showTop;
+  final bool showBottom;
+
+  _TimelinePainter({required this.showTop, required this.showBottom});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerX = size.width / 2;
+    final centerY = size.height / 2;
+    const radius = 6.0;
+    final linePaint = Paint()
+      ..color = Colors.white12
+      ..strokeWidth = 2;
+
+    if (showTop) {
+      canvas.drawLine(
+        Offset(centerX, 0),
+        Offset(centerX, centerY - radius),
+        linePaint,
+      );
+    }
+    if (showBottom) {
+      canvas.drawLine(
+        Offset(centerX, centerY + radius),
+        Offset(centerX, size.height),
+        linePaint,
+      );
+    }
+
+    final glowPaint = Paint()
+      ..color = const Color(0xFF0A84FF).withOpacity(0.25)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+    canvas.drawCircle(Offset(centerX, centerY), radius, glowPaint);
+
+    final shader = ui.Gradient.linear(
+      Offset(centerX, centerY - radius),
+      Offset(centerX, centerY + radius),
+      const [Color(0xFF0A84FF), Color(0xFF5AC8FA)],
+    );
+    final dotPaint = Paint()..shader = shader;
+    canvas.drawCircle(Offset(centerX, centerY), radius, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TimelinePainter oldDelegate) {
+    return oldDelegate.showTop != showTop ||
+        oldDelegate.showBottom != showBottom;
+  }
+}
+
+class _HistoryEntryCard extends StatelessWidget {
+  final String type;
+  final String title;
+  final String? habitId;
+  final String? routineId;
+  final bool isCompleted;
+
+  const _HistoryEntryCard({
+    required this.type,
+    required this.title,
+    required this.habitId,
+    required this.routineId,
+    required this.isCompleted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F2229),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white10,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.history, color: Colors.white70),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  type,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (isCompleted)
+                const Icon(Icons.check_circle, color: Color(0xFF34C759)),
+            ],
+          ),
+          if (title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                title,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          if (habitId != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Habit: $habitId',
+                style: const TextStyle(color: Colors.white54),
+              ),
+            ),
+          if (routineId != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Routine: $routineId',
+                style: const TextStyle(color: Colors.white54),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -705,6 +705,13 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     _row('Craving', _habit.craving),
                     _row('Response', _habit.response),
                     _row('Reward', _habit.reward),
+                    _row(
+                      'Mood',
+                      _habit.mood == null
+                          ? 'Neutral'
+                          : _habit.mood![0].toUpperCase() +
+                              _habit.mood!.substring(1),
+                    ),
                     if (_habit.routineId == null)
                       _habitTimingSection(context),
                     _routineRow(),

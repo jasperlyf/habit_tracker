@@ -248,6 +248,44 @@ class _HomePageState extends State<HomePage> {
                           .clamp(0.0, 1.0)
                           .toDouble();
                       final schedule = _formatHabitSchedule(context, h);
+                      final mood = h.mood?.trim().toLowerCase();
+                      LinearGradient gradient;
+                      Color borderColor;
+                      Color progressColor;
+                      if (mood == 'good') {
+                        gradient = const LinearGradient(
+                          colors: [Color(0xFF1C2A1F), Color(0xFF132017)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        );
+                        borderColor = const Color(0xFF30D158);
+                        progressColor = const Color(0xFF30D158);
+                      } else if (mood == 'bad') {
+                        gradient = const LinearGradient(
+                          colors: [Color(0xFF3D1B21), Color(0xFF2A0F14)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        );
+                        borderColor = const Color(0xFFFF453A);
+                        progressColor = const Color(0xFFFF453A);
+                      } else if (h.isFocused) {
+                        gradient = const LinearGradient(
+                          colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        );
+                        borderColor = Colors.white24;
+                        progressColor = Colors.white;
+                      } else {
+                        gradient = const LinearGradient(
+                          colors: [Color(0xFF1F2229), Color(0xFF111219)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        );
+                        borderColor = Colors.white12;
+                        progressColor = const Color(0xFF30D158);
+                      }
+
                       return GestureDetector(
                         onTap: () {
                           Navigator.of(context).push(
@@ -260,22 +298,8 @@ class _HomePageState extends State<HomePage> {
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(22),
-                            gradient: h.isFocused
-                                ? const LinearGradient(
-                                    colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : const LinearGradient(
-                                    colors: [Color(0xFF1F2229), Color(0xFF111219)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                            border: Border.all(
-                              color: h.isFocused
-                                  ? Colors.white24
-                                  : Colors.white12,
-                            ),
+                            gradient: gradient,
+                            border: Border.all(color: borderColor),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,9 +354,7 @@ class _HomePageState extends State<HomePage> {
                                   minHeight: 8,
                                   backgroundColor: Colors.white12,
                                   valueColor: AlwaysStoppedAnimation(
-                                    h.isFocused
-                                        ? Colors.white
-                                        : const Color(0xFF30D158),
+                                    progressColor,
                                   ),
                                 ),
                               ),
@@ -978,21 +1000,11 @@ class _RoutineCarousel extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
           final sched = schedules[index];
-          final start = sched.start;
-          final subtitle = start != null
-              ? 'Starts at ${TimeOfDay.fromDateTime(start).format(context)}'
-              : 'No time set';
-          final name = sched.routine.name.trim();
-          final badge = name.isNotEmpty ? name[0].toUpperCase() : '?';
           return SizedBox(
-            width: MediaQuery.of(context).size.width * 0.6,
-            child: _HeroCard(
-              title: sched.routine.name,
-              subtitle: subtitle,
-              accent: Colors.orange,
-              icon: Icons.wb_sunny,
-              loading: false,
-              badgeText: badge,
+            width: 180,
+            child: _RoutineStatCard(
+              routine: sched.routine,
+              start: sched.start,
               onTap: () => onRoutineOpen(sched.routine),
             ),
           );
@@ -1014,19 +1026,42 @@ class _HabitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Color background;
+    Color border;
+    Color primaryText;
+    final mood = habit.mood?.trim().toLowerCase();
+    if (mood == 'good') {
+      background = const Color(0xFF1F2E24);
+      border = const Color(0xFF30D158);
+      primaryText = Colors.white;
+    } else if (mood == 'bad') {
+      background = const Color(0xFF5C1F25);
+      border = const Color(0xFFFF453A);
+      primaryText = Colors.white;
+    } else {
+      background = Colors.white;
+      border = Colors.black.withOpacity(0.04);
+      primaryText = const Color(0xFF1E1E1E);
+    }
     return Container(
       width: 220,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: background,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(
+          color: border,
+          width: mood == null ? 1 : 2,
+        ),
+        boxShadow: mood == null
+            ? [
+                const BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.04),
+                  blurRadius: 8,
+                  offset: Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1039,24 +1074,115 @@ class _HabitCard extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
-                ),
+                ).copyWith(color: primaryText),
               ),
               Icon(
                 habit.isFocused ? Icons.star : Icons.track_changes,
-                color: habit.isFocused
-                    ? const Color(0xFF2B2F36)
-                    : Colors.black26,
+                color: mood == null
+                    ? (habit.isFocused
+                        ? const Color(0xFF2B2F36)
+                        : Colors.black26)
+                    : (habit.isFocused
+                        ? const Color(0xFFFFD60A)
+                        : Colors.white70),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Expanded(
-            child: Text(
-              habit.response,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
+              Expanded(
+                child: Text(
+                  habit.response,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: mood == null ? Colors.black87 : Colors.white70,
+                  ),
+                ),
+              ),
         ],
+      ),
+    );
+  }
+}
+
+class _RoutineStatCard extends StatelessWidget {
+  final RoutineModel routine;
+  final DateTime? start;
+  final VoidCallback onTap;
+
+  const _RoutineStatCard({
+    super.key,
+    required this.routine,
+    required this.start,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = const [Color(0xFF5856D6), Color(0xFFAF52DE)];
+    final name = routine.name.trim().isEmpty ? 'Routine' : routine.name.trim();
+    final startLabel = start != null
+        ? TimeOfDay.fromDateTime(start!).format(context)
+        : 'Anytime';
+    final activities = routine.activities.length;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            colors: colors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colors.last.withOpacity(0.35),
+              blurRadius: 18,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Routine',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              startLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '$activities activities',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
