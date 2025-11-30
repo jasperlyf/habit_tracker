@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/core/theme/app_theme.dart';
 import 'package:habit_tracker/core/utils/identity_store.dart';
 import 'package:habit_tracker/features/auth/data/supabase_profile_service.dart';
+import 'package:habit_tracker/core/widgets/app_pickers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'mastery_target_page.dart';
 
@@ -16,6 +17,9 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late Future<Map<String, dynamic>?> _profileFuture;
   int _masteryTarget = 21;
+  TimeOfDay _defaultStartTime = const TimeOfDay(hour: 12, minute: 0);
+  TimeOfDay _defaultEndTime = const TimeOfDay(hour: 13, minute: 0);
+  bool _updatingDefaultTimes = false;
 
   @override
   void initState() {
@@ -34,10 +38,165 @@ class _ProfilePageState extends State<ProfilePage> {
           .maybeSingle();
       final mt = res?['mastery_target'];
       if (mt is int) _masteryTarget = mt;
+      final startIso = res?['default_start_time']?.toString();
+      final endIso = res?['default_end_time']?.toString();
+      final parsedStart = _timeOfDayFromIso(startIso);
+      final parsedEnd = _timeOfDayFromIso(endIso);
+      if (parsedStart != null) _defaultStartTime = parsedStart;
+      if (parsedEnd != null) _defaultEndTime = parsedEnd;
       return res;
     } catch (_) {
       return null;
     }
+  }
+
+  TimeOfDay? _timeOfDayFromIso(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return null;
+    final local = parsed.toLocal();
+    return TimeOfDay(hour: local.hour, minute: local.minute);
+  }
+
+  DateTime _timeOfDayToDate(TimeOfDay time) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  }
+
+  Future<void> _editDefaultTimes() async {
+    TimeOfDay start = _defaultStartTime;
+    TimeOfDay end = _defaultEndTime;
+    final result = await showModalBottomSheet<List<TimeOfDay>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1E222B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Default habit times',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTimeField(
+                          label: 'Start',
+                          value: start.format(ctx),
+                          onTap: () async {
+                            final picked = await showAppCupertinoTimePicker(
+                              ctx,
+                              initialTime: start,
+                            );
+                            if (picked != null) {
+                              setSheetState(() {
+                                start = picked;
+                                if (!_isAfter(end, start)) {
+                                  end = _addMinutes(start, 30);
+                                }
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AppTimeField(
+                          label: 'End',
+                          value: end.format(ctx),
+                          onTap: () async {
+                            final picked = await showAppCupertinoTimePicker(
+                              ctx,
+                              initialTime: end,
+                            );
+                            if (picked != null && _isAfter(picked, start)) {
+                              setSheetState(() => end = picked);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () =>
+                          Navigator.of(ctx).pop(<TimeOfDay>[start, end]),
+                      child: const Text('Save defaults'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result != null && result.length == 2) {
+      await _saveDefaultTimes(result[0], result[1]);
+    }
+  }
+
+  Future<void> _saveDefaultTimes(TimeOfDay start, TimeOfDay end) async {
+    setState(() => _updatingDefaultTimes = true);
+    try {
+      final svc = SupabaseProfileService();
+      await svc.updateDefaultTimes(
+        start: _timeOfDayToDate(start),
+        end: _timeOfDayToDate(end),
+      );
+      if (!mounted) return;
+      setState(() {
+        _defaultStartTime = start;
+        _defaultEndTime = end;
+        _profileFuture = _loadProfile();
+        _updatingDefaultTimes = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Default times updated')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _updatingDefaultTimes = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update times: $e')),
+      );
+    }
+  }
+
+  bool _isAfter(TimeOfDay a, TimeOfDay b) {
+    if (a.hour > b.hour) return true;
+    if (a.hour == b.hour && a.minute > b.minute) return true;
+    return false;
+  }
+
+  TimeOfDay _addMinutes(TimeOfDay time, int added) {
+    final total = time.hour * 60 + time.minute + added;
+    final hour = (total ~/ 60) % 24;
+    final minute = total % 60;
+    return TimeOfDay(hour: hour, minute: minute);
   }
 
   @override
@@ -228,6 +387,64 @@ class _ProfilePageState extends State<ProfilePage> {
                           });
                         }
                       },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    color: const Color(0xFF1E222B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: const Text(
+                            'Default start time',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          subtitle: Text(
+                            _defaultStartTime.format(context),
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          trailing: _updatingDefaultTimes
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white70,
+                                  ),
+                                )
+                              : const Icon(Icons.chevron_right,
+                                  color: Colors.white70),
+                          onTap:
+                              _updatingDefaultTimes ? null : _editDefaultTimes,
+                        ),
+                        const Divider(height: 0, color: Colors.white12),
+                        ListTile(
+                          title: const Text(
+                            'Default end time',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          subtitle: Text(
+                            _defaultEndTime.format(context),
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          trailing: _updatingDefaultTimes
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white70,
+                                  ),
+                                )
+                              : const Icon(Icons.chevron_right,
+                                  color: Colors.white70),
+                          onTap:
+                              _updatingDefaultTimes ? null : _editDefaultTimes,
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),

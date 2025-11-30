@@ -17,6 +17,23 @@ class HabitRepositoryImpl implements HabitRepository {
   final List<Habit> _localStore = [];
   final SupabaseHistoryService _historyService;
 
+  DateTime _defaultStartTime() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, 12, 0);
+  }
+
+  DateTime _defaultEndTime(DateTime start) => start.add(const Duration(minutes: 30));
+
+  DateTime? _parseTimeField(dynamic raw) {
+    if (raw == null) return null;
+    final iso = raw.toString();
+    try {
+      return DateTime.parse(iso).toLocal();
+    } catch (_) {
+      return null;
+    }
+  }
+
   HabitModel _fromDb(Map<String, dynamic> map) {
     final id = map['id'].toString();
     final lastCheckRaw = map['last_check_at'];
@@ -29,6 +46,10 @@ class HabitRepositoryImpl implements HabitRepository {
     final now = DateTime.now();
     final completedToday =
         lastCheckAt != null && _isSameDay(lastCheckAt, now);
+    final parsedStart = _parseTimeField(map['start_time']);
+    final parsedEnd = _parseTimeField(map['end_time']);
+    final startTime = parsedStart ?? _defaultStartTime();
+    final endTime = parsedEnd ?? _defaultEndTime(startTime);
     return HabitModel(
       id: id,
       name: (map['title'] ?? map['name'] ?? '').toString(),
@@ -45,6 +66,8 @@ class HabitRepositoryImpl implements HabitRepository {
       completedToday: completedToday,
       lastCheckAt: lastCheckAt,
       masteryTarget: (map['mastery_target'] as int?) ?? 21,
+      startTime: startTime,
+      endTime: endTime,
       createdAt: DateTime.parse(map['created_at'].toString()),
       updatedAt: DateTime.parse(map['updated_at'].toString()),
     );
@@ -62,6 +85,8 @@ class HabitRepositoryImpl implements HabitRepository {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   Map<String, dynamic> _toDb(Habit habit) {
+    final start = habit.startTime ?? _defaultStartTime();
+    final end = habit.endTime ?? _defaultEndTime(start);
     return {
       'id': habit.id,
       'user_id': _client.auth.currentUser?.id,
@@ -78,9 +103,17 @@ class HabitRepositoryImpl implements HabitRepository {
       'routine_id': habit.routineId,
       'last_check_at': habit.lastCheckAt?.toUtc().toIso8601String(),
       'mastery_target': habit.masteryTarget,
+      'start_time': start.toUtc().toIso8601String(),
+      'end_time': end.toUtc().toIso8601String(),
       'created_at': habit.createdAt.toIso8601String(),
       'updated_at': habit.updatedAt.toIso8601String(),
     };
+  }
+
+  Habit _normalizeHabitTimes(Habit habit) {
+    final start = habit.startTime ?? _defaultStartTime();
+    final end = habit.endTime ?? _defaultEndTime(start);
+    return habit.copyWith(startTime: start, endTime: end);
   }
 
   @override
@@ -100,11 +133,12 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> addHabit(Habit habit) async {
     final user = _client.auth.currentUser;
+    final normalized = _normalizeHabitTimes(habit);
     if (user == null) {
-      _localStore.add(habit);
+      _localStore.add(normalized);
       return;
     }
-    final payload = _toDb(habit.copyWith(
+    final payload = _toDb(normalized.copyWith(
       id: habit.id.isEmpty ? _uuid.v4() : habit.id,
       createdAt: habit.createdAt,
       updatedAt: DateTime.now(),
@@ -117,12 +151,13 @@ class HabitRepositoryImpl implements HabitRepository {
   @override
   Future<void> updateHabit(Habit habit) async {
     final user = _client.auth.currentUser;
+    final normalized = _normalizeHabitTimes(habit);
     if (user == null) {
       final index = _localStore.indexWhere((h) => h.id == habit.id);
-      if (index != -1) _localStore[index] = habit;
+      if (index != -1) _localStore[index] = normalized;
       return;
     }
-    final payload = _toDb(habit.copyWith(updatedAt: DateTime.now()));
+    final payload = _toDb(normalized.copyWith(updatedAt: DateTime.now()));
     await _client
         .from('habits')
         .update(payload)

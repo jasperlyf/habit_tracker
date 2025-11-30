@@ -4,6 +4,8 @@ class ProfileModel {
   final String? identityStatement;
   final List<String> traits;
   final int masteryTarget;
+  final DateTime? defaultStartTime;
+  final DateTime? defaultEndTime;
   final DateTime updatedAt;
 
   const ProfileModel({
@@ -12,6 +14,8 @@ class ProfileModel {
     this.identityStatement,
     this.traits = const [],
     this.masteryTarget = 21,
+    this.defaultStartTime,
+    this.defaultEndTime,
     required this.updatedAt,
   });
 
@@ -25,6 +29,8 @@ class ProfileModel {
               .toList(growable: false) ??
           const [],
       masteryTarget: map['mastery_target'] as int? ?? 21,
+      defaultStartTime: _parseTime(map['default_start_time']),
+      defaultEndTime: _parseTime(map['default_end_time']),
       updatedAt: DateTime.parse(
         (map['updated_at'] ?? map['updatedAt'] ?? DateTime.now().toIso8601String())
             .toString(),
@@ -39,7 +45,18 @@ class ProfileModel {
       'identity_statement': identityStatement,
       'traits': traits,
       'mastery_target': masteryTarget,
+      'default_start_time': defaultStartTime?.toIso8601String(),
+      'default_end_time': defaultEndTime?.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
+  }
+
+  static DateTime? _parseTime(dynamic raw) {
+    if (raw == null) return null;
+    try {
+      return DateTime.parse(raw.toString());
+    } catch (_) {
+      return null;
+    }
   }
 }

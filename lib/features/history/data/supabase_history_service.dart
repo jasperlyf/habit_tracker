@@ -125,4 +125,32 @@ class SupabaseHistoryService {
         .map((e) => HabitLog.fromMap(Map<String, dynamic>.from(e as Map)))
         .toList();
   }
+
+  Future<Map<DateTime, int>> fetchCheckinCounts(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return {};
+    final startIso = start.toUtc().toIso8601String();
+    final endIso = end.toUtc().toIso8601String();
+    final res = await _client
+        .from('habit_logs')
+        .select('completed_at')
+        .eq('user_id', user.id)
+        .eq('log_type', 'habit_checkin')
+        .gte('completed_at', startIso)
+        .lt('completed_at', endIso);
+    final counts = <DateTime, int>{};
+    for (final row in res as List) {
+      final raw = Map<String, dynamic>.from(row as Map)['completed_at'];
+      if (raw == null) continue;
+      try {
+        final dt = DateTime.parse(raw.toString()).toLocal();
+        final day = DateTime(dt.year, dt.month, dt.day);
+        counts[day] = (counts[day] ?? 0) + 1;
+      } catch (_) {}
+    }
+    return counts;
+  }
 }

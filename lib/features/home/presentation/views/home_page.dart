@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,7 @@ import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart'
 import 'package:habit_tracker/features/home/domain/entities/habit.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
+import 'package:habit_tracker/features/progress/data/daily_progress_service.dart';
 import 'create_habit_page.dart';
 import 'package:habit_tracker/features/routines/presentation/views/create_routine_page.dart';
 import 'habit_detail_page.dart';
@@ -27,9 +30,12 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _routineRepo = RoutineRepositoryImpl();
   final _routineHabitService = SupabaseRoutineHabitService();
+  final _dailyProgressService = DailyProgressService();
   List<_RoutineSchedule> _routineSchedules = [];
   bool _routineLoading = true;
   Map<String, String> _routineNames = {};
+  bool _ensuredToday = false;
+  bool _ensuredYesterday = false;
 
   @override
   void initState() {
@@ -112,6 +118,25 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _ensureDailyProgress(List<Habit> habits) {
+    final now = DateTime.now();
+    if (!_ensuredToday) {
+      _ensuredToday = true;
+      unawaited(
+        _dailyProgressService.ensureDayEntry(day: now, habits: habits),
+      );
+    }
+    if (!_ensuredYesterday) {
+      _ensuredYesterday = true;
+      unawaited(
+        _dailyProgressService.ensureDayEntry(
+          day: now.subtract(const Duration(days: 1)),
+          habits: habits,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -122,6 +147,9 @@ class _HomePageState extends State<HomePage> {
           }
           if (state is HabitsLoaded) {
             final List<Habit> habits = state.habits;
+            _ensureDailyProgress(habits);
+            final upcomingActivity =
+                _resolveUpcomingActivity(context, _routineSchedules);
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -129,87 +157,71 @@ class _HomePageState extends State<HomePage> {
                 await _loadRoutineStatus();
               },
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.all(20),
                 children: [
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'My Routines',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => BlocProvider(
-                                  create: (_) => RoutineBloc(
-                                    repository: RoutineRepositoryImpl(),
-                                  )..add(LoadRoutines()),
-                                  child: Scaffold(
-                                    appBar: AppBar(
-                                      backgroundColor: const Color(0xFF0F1114),
-                                      foregroundColor: Colors.white,
-                                      title: const Text('Routines'),
-                                      leading: BackButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(),
-                                      ),
-                                    ),
-                                    body: const RoutinePage(),
-                                  ),
+                  const SizedBox(height: 12),
+                  _HeaderBar(
+                    onProfileTap: () => context.go('/profile'),
+                  ),
+                  const SizedBox(height: 16),
+                  _StatsHighlights(
+                    habits: habits,
+                    upcoming: upcomingActivity,
+                  ),
+                  const SizedBox(height: 12),
+                  if (upcomingActivity != null)
+                    _CurrentActivityCard(activity: upcomingActivity),
+                  const SizedBox(height: 16),
+                  _sectionHeader(
+                    context,
+                    title: 'My Routines',
+                    onViewAll: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => BlocProvider(
+                            create: (_) => RoutineBloc(
+                              repository: RoutineRepositoryImpl(),
+                            )..add(LoadRoutines()),
+                            child: Scaffold(
+                              appBar: AppBar(
+                                backgroundColor: const Color(0xFF0F1114),
+                                foregroundColor: Colors.white,
+                                title: const Text('Routines'),
+                                leading: BackButton(
+                                  onPressed: () => Navigator.of(context).pop(),
                                 ),
                               ),
-                            );
-                            if (mounted) {
-                              await _loadRoutineStatus();
-                            }
-                          },
-                          child: const Text('View all'),
+                              body: const RoutinePage(),
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                      );
+                      if (mounted) {
+                        await _loadRoutineStatus();
+                      }
+                    },
                   ),
                   _RoutineCarousel(
                     loading: _routineLoading,
                     schedules: _routineSchedules,
                     onRoutineCreate: () => context.go('/main'),
                     onRoutineOpen: (routine) => _openRoutine(context, routine),
+                    onRoutineStart: (routine) => _openRoutine(context, routine),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'My Habits',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                  _sectionHeader(
+                    context,
+                    title: 'My Habits',
+                    onViewAll: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => BlocProvider.value(
+                            value: context.read<HabitsBloc>(),
+                            child: const AllHabitsPage(),
+                          ),
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => BlocProvider.value(
-                                value: context.read<HabitsBloc>(),
-                                child: const AllHabitsPage(),
-                              ),
-                            ),
-                          );
-                        },
-                        child: const Text('View all'),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   if (habits.isEmpty) ...[
@@ -235,90 +247,124 @@ class _HomePageState extends State<HomePage> {
                       final progressValue = (h.streak / masteryTarget)
                           .clamp(0.0, 1.0)
                           .toDouble();
-                      return Card(
-                        color: const Color(0xFF1F2229),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: Colors.white12),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                      final schedule = _formatHabitSchedule(context, h);
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => HabitDetailPage(habit: h),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: h.isFocused
+                                ? const LinearGradient(
+                                    colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  )
+                                : const LinearGradient(
+                                    colors: [Color(0xFF1F2229), Color(0xFF111219)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                            border: Border.all(
+                              color: h.isFocused
+                                  ? Colors.white24
+                                  : Colors.white12,
+                            ),
                           ),
-                          title: Text(
-                            h.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          h.name,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        if (schedule.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 2),
+                                            child: Text(
+                                              schedule,
+                                              style: const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      h.completedToday
+                                          ? Icons.check_circle
+                                          : Icons.check_circle_outline,
+                                      color: Colors.white,
+                                    ),
+                                    onPressed: () => context
+                                        .read<HabitsBloc>()
+                                        .add(MarkComplete(h.id)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(999),
                                 child: LinearProgressIndicator(
                                   value: progressValue,
-                                  minHeight: 6,
+                                  minHeight: 8,
                                   backgroundColor: Colors.white12,
-                                  valueColor: const AlwaysStoppedAnimation(
-                                    Color(0xFF34C759),
+                                  valueColor: AlwaysStoppedAnimation(
+                                    h.isFocused
+                                        ? Colors.white
+                                        : const Color(0xFF30D158),
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 '${h.streak}/${h.masteryTarget} streak • ${(progressValue * 100).toStringAsFixed(0)}%',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: Colors.white60),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  if (h.isFocused)
+                                    _HabitTag(
+                                      label: 'Focused',
+                                      color: Colors.white.withOpacity(0.2),
+                                      textColor: Colors.white,
+                                    ),
+                                  if (h.isLooseHabit) ...[
+                                    if (h.isFocused) const SizedBox(width: 8),
+                                    _HabitTag(
+                                      label: 'Loose habit',
+                                      color: Colors.white12,
+                                      textColor: Colors.white70,
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ],
                           ),
-                          ),
-                          leading: Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: h.isFocused
-                                  ? const LinearGradient(
-                                      colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
-                                    )
-                                  : const LinearGradient(
-                                      colors: [Color(0xFF2C2C2E), Color(0xFF1C1C1E)],
-                                    ),
-                            ),
-                            child: Icon(
-                              h.isFocused ? Icons.star : Icons.track_changes,
-                              color: h.isFocused ? Colors.white : Colors.white70,
-                            ),
-                          ),
-                          trailing: IconButton(
-                            icon: Icon(
-                              h.completedToday
-                                  ? Icons.check_circle
-                                  : Icons.check,
-                              color: h.completedToday
-                                  ? Colors.white38
-                                  : const Color(0xFF34C759),
-                            ),
-                            onPressed: () {
-                              context.read<HabitsBloc>().add(
-                                    MarkComplete(h.id),
-                                  );
-                            },
-                          ),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => HabitDetailPage(habit: h),
-                              ),
-                            );
-                          },
                         ),
                       );
                     },
@@ -405,6 +451,7 @@ class _HeroCard extends StatelessWidget {
   final bool loading;
   final VoidCallback? onTap;
   final String? badgeText;
+  final Widget? footer;
 
   const _HeroCard({
     super.key,
@@ -415,6 +462,7 @@ class _HeroCard extends StatelessWidget {
     required this.loading,
     required this.onTap,
     this.badgeText,
+    this.footer,
   });
 
   @override
@@ -502,6 +550,7 @@ class _HeroCard extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 16),
+            if (footer != null) footer!,
           ],
         ),
       ),
@@ -515,13 +564,15 @@ class _HeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titleStyle = Theme.of(context)
+        .textTheme
+        .titleLarge
+        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w700);
     return Row(
       children: [
         Text(
           'Ascent',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          style: titleStyle,
         ),
         const Spacer(),
         IconButton(
@@ -531,6 +582,323 @@ class _HeaderBar extends StatelessWidget {
       ],
     );
   }
+}
+
+class _StatsHighlights extends StatelessWidget {
+  final List<Habit> habits;
+  final _UpcomingActivity? upcoming;
+  const _StatsHighlights({
+    required this.habits,
+    required this.upcoming,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final completedToday = habits.where((h) => h.completedToday).length;
+    final focused = habits.where((h) => h.isFocused).length;
+    final totalStreak = habits.fold<int>(0, (sum, h) => sum + h.streak);
+    final double avgStreak =
+        habits.isEmpty ? 0 : totalStreak / habits.length;
+    final cards = [
+      _StatCard(
+        title: 'Today',
+        value: '$completedToday/${habits.length}',
+        subtitle: 'Check-ins done',
+        colors: const [Color(0xFF0A84FF), Color(0xFF5AC8FA)],
+      ),
+      _StatCard(
+        title: 'Focused',
+        value: focused.toString(),
+        subtitle: 'High-priority habits',
+        colors: const [Color(0xFFFF9F0A), Color(0xFFFF453A)],
+      ),
+      _StatCard(
+        title: upcoming?.title ?? 'Up next',
+        value: upcoming?.window ?? 'Free time',
+        subtitle: upcoming?.subtitle ?? 'No activities scheduled',
+        colors: const [Color(0xFF30D158), Color(0xFF1ECB4F)],
+      ),
+    ];
+    return SizedBox(
+      height: 130,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: cards.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) => cards[index],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final String subtitle;
+  final List<Color> colors;
+
+  const _StatCard({
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 160,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          colors: colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HabitTag extends StatelessWidget {
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  const _HabitTag({
+    required this.label,
+    required this.color,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: color,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _CurrentActivityCard extends StatelessWidget {
+  final _UpcomingActivity activity;
+
+  const _CurrentActivityCard({required this.activity});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF30D158), Color(0xFF1ECB4F)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1ECB4F).withOpacity(0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.bolt, color: Colors.white),
+              const SizedBox(width: 8),
+              Text(
+                activity.ongoing ? 'Happening now' : 'Up next',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            activity.title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            activity.subtitle,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              color: Colors.white24,
+            ),
+            child: Text(
+              activity.window,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+_UpcomingActivity? _resolveUpcomingActivity(
+  BuildContext context,
+  List<_RoutineSchedule> schedules,
+) {
+  final now = DateTime.now();
+  _UpcomingActivity? best;
+  for (final sched in schedules) {
+    final start = sched.start;
+    if (start == null) continue;
+    for (final activity in sched.routine.activities) {
+      final startIso = activity['start_time'];
+      final endIso = activity['end_time'];
+      if (startIso is! String || endIso is! String) continue;
+      final startTime = DateTime.tryParse(startIso)?.toLocal();
+      final endTime = DateTime.tryParse(endIso)?.toLocal();
+      if (startTime == null || endTime == null) continue;
+      final todayStart = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        startTime.hour,
+        startTime.minute,
+      );
+      final todayEnd = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        endTime.hour,
+        endTime.minute,
+      );
+      final isOngoing = now.isAfter(todayStart) && now.isBefore(todayEnd);
+      final isUpcoming = now.isBefore(todayStart);
+      if (!isOngoing && !isUpcoming) continue;
+      final window =
+          '${TimeOfDay.fromDateTime(todayStart).format(context)} - ${TimeOfDay.fromDateTime(todayEnd).format(context)}';
+      final candidate = _UpcomingActivity(
+        title: activity['name']?.toString() ?? 'Activity',
+        subtitle: sched.routine.name,
+        window: window,
+        start: todayStart,
+        ongoing: isOngoing,
+      );
+      if (best == null ||
+          candidate.ongoing && !best!.ongoing ||
+          candidate.start.isBefore(best!.start)) {
+        best = candidate;
+      }
+    }
+  }
+  return best;
+}
+
+class _UpcomingActivity {
+  final String title;
+  final String subtitle;
+  final String window;
+  final DateTime start;
+  final bool ongoing;
+
+  _UpcomingActivity({
+    required this.title,
+    required this.subtitle,
+    required this.window,
+    required this.start,
+    required this.ongoing,
+  });
+}
+
+Widget _sectionHeader(
+  BuildContext context, {
+  required String title,
+  required VoidCallback onViewAll,
+}) {
+  final titleStyle = Theme.of(context)
+      .textTheme
+      .titleMedium
+      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700);
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(title, style: titleStyle),
+        TextButton(
+          onPressed: onViewAll,
+          child: const Text('View all'),
+        ),
+      ],
+    ),
+  );
+}
+
+String _formatHabitSchedule(BuildContext context, Habit habit) {
+  final start = habit.startTime;
+  final end = habit.endTime;
+  if (start == null || end == null) return '';
+  final startLabel = TimeOfDay.fromDateTime(start.toLocal()).format(context);
+  final endLabel = TimeOfDay.fromDateTime(end.toLocal()).format(context);
+  return '$startLabel · $endLabel';
 }
 
 class _WeekStrip extends StatelessWidget {
@@ -571,6 +939,7 @@ class _RoutineCarousel extends StatelessWidget {
   final List<_RoutineSchedule> schedules;
   final VoidCallback onRoutineCreate;
   final void Function(RoutineModel) onRoutineOpen;
+  final void Function(RoutineModel) onRoutineStart;
 
   const _RoutineCarousel({
     super.key,
@@ -578,6 +947,7 @@ class _RoutineCarousel extends StatelessWidget {
     required this.schedules,
     required this.onRoutineCreate,
     required this.onRoutineOpen,
+    required this.onRoutineStart,
   });
 
   @override

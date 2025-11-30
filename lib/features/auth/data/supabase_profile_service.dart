@@ -19,6 +19,8 @@ class SupabaseProfileService {
     required String identityStatement,
     required List<String> traits,
     int? masteryTarget,
+    DateTime? defaultStartTime,
+    DateTime? defaultEndTime,
   }) async {
     final client = _client;
     if (client == null) return;
@@ -30,6 +32,10 @@ class SupabaseProfileService {
       'identity_statement': identityStatement,
       'traits': traits,
       if (masteryTarget != null) 'mastery_target': masteryTarget,
+      if (defaultStartTime != null)
+        'default_start_time': defaultStartTime.toUtc().toIso8601String(),
+      if (defaultEndTime != null)
+        'default_end_time': defaultEndTime.toUtc().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
   }
@@ -60,6 +66,23 @@ class SupabaseProfileService {
       'id': user.id,
       'email': user.email,
       'mastery_target': masteryTarget,
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> updateDefaultTimes({
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final client = _client;
+    if (client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'email': user.email,
+      'default_start_time': start.toUtc().toIso8601String(),
+      'default_end_time': end.toUtc().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
   }

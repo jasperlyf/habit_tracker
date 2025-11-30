@@ -7,6 +7,7 @@ import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:habit_tracker/core/widgets/app_pickers.dart';
 
 class HabitDetailPage extends StatefulWidget {
   final Habit habit;
@@ -201,6 +202,37 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     );
   }
 
+  Widget _habitTimingSection(BuildContext context) {
+    final start = _habit.startTime;
+    final end = _habit.endTime;
+    if (start == null && end == null) {
+      return const SizedBox.shrink();
+    }
+    final duration = _formatDurationFromDates(start, end);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _row('Start time', _formatDateTime(start, context)),
+        _row('End time', _formatDateTime(end, context)),
+        _row('Total time', duration),
+      ],
+    );
+  }
+
+  String _formatDurationFromDates(DateTime? start, DateTime? end) {
+    if (start == null || end == null) return '—';
+    final minutes = end.difference(start).inMinutes;
+    if (minutes <= 0) return '—';
+    final hours = minutes ~/ 60;
+    final mins = minutes % 60;
+    if (hours > 0 && mins > 0) {
+      return '${hours}h ${mins}m';
+    } else if (hours > 0) {
+      return '${hours}h';
+    }
+    return '${mins}m';
+  }
+
   String _formatTime(String? iso, BuildContext context) {
     if (iso == null || iso.isEmpty) return '—';
     final dt = DateTime.tryParse(iso);
@@ -208,10 +240,20 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     return TimeOfDay.fromDateTime(dt.toLocal()).format(context);
   }
 
+  String _formatDateTime(DateTime? value, BuildContext context) {
+    if (value == null) return '—';
+    return TimeOfDay.fromDateTime(value.toLocal()).format(context);
+  }
+
   String _timeToIso(TimeOfDay t) {
     final now = DateTime.now();
     final local = DateTime(now.year, now.month, now.day, t.hour, t.minute);
     return local.toUtc().toIso8601String();
+  }
+
+  DateTime _timeOfDayToDateTime(TimeOfDay t) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, t.hour, t.minute);
   }
 
   String _formatDuration(String? startIso, String? endIso) {
@@ -306,11 +348,17 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       (r) => r.id == _habit.routineId,
       orElse: () => routines.first,
     );
+    final habitStart = _habit.startTime != null
+        ? TimeOfDay.fromDateTime(_habit.startTime!.toLocal())
+        : TimeOfDay.now();
+    final habitEnd = _habit.endTime != null
+        ? TimeOfDay.fromDateTime(_habit.endTime!.toLocal())
+        : _addMinutesToTime(habitStart, 30);
     TimeOfDay start =
-        _toTimeOfDay(activity?['start_time'], fallback: TimeOfDay.now());
+        _toTimeOfDay(activity?['start_time'], fallback: habitStart);
     TimeOfDay end = _toTimeOfDay(
       activity?['end_time'],
-      fallback: _addMinutesToTime(start, 30),
+      fallback: habitEnd,
     );
 
     final result = await showModalBottomSheet<_RoutineSelection>(
@@ -324,8 +372,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             Future<void> pickStart() async {
-              final picked = await showTimePicker(
-                context: ctx,
+              final picked = await showAppCupertinoTimePicker(
+                ctx,
                 initialTime: start,
               );
               if (picked != null) {
@@ -339,8 +387,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             }
 
             Future<void> pickEnd() async {
-              final picked = await showTimePicker(
-                context: ctx,
+              final picked = await showAppCupertinoTimePicker(
+                ctx,
                 initialTime: end,
               );
               if (picked != null && _compareTime(picked, start) > 0) {
@@ -391,29 +439,24 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Start time',
-                        style: TextStyle(color: Colors.white70)),
-                    trailing: TextButton(
-                      onPressed: pickStart,
-                      child: Text(
-                        start.format(ctx),
-                        style: const TextStyle(color: Colors.white),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTimeField(
+                          label: 'Start',
+                          value: start.format(ctx),
+                          onTap: pickStart,
+                        ),
                       ),
-                    ),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('End time',
-                        style: TextStyle(color: Colors.white70)),
-                    trailing: TextButton(
-                      onPressed: pickEnd,
-                      child: Text(
-                        end.format(ctx),
-                        style: const TextStyle(color: Colors.white),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AppTimeField(
+                          label: 'End',
+                          value: end.format(ctx),
+                          onTap: pickEnd,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -484,6 +527,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             'routine_id': routineId,
             'routine_habit_id': routineHabitId,
             'is_loose': false,
+            'start_time': _timeToIso(start),
+            'end_time': _timeToIso(end),
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', _habit.id);
@@ -492,6 +537,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         _habit = _habit.copyWith(
           routineId: routineId,
           isLooseHabit: false,
+          startTime: _timeOfDayToDateTime(start),
+          endTime: _timeOfDayToDateTime(end),
           updatedAt: DateTime.now(),
         );
         _savingRoutineChange = false;
@@ -658,6 +705,8 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     _row('Craving', _habit.craving),
                     _row('Response', _habit.response),
                     _row('Reward', _habit.reward),
+                    if (_habit.routineId == null)
+                      _habitTimingSection(context),
                     _routineRow(),
                     _routineTimingSection(context),
                     _row(

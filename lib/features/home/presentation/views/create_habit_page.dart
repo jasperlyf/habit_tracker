@@ -5,6 +5,7 @@ import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart'
 import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/core/constants.dart' as core;
 import 'package:habit_tracker/features/auth/data/supabase_profile_service.dart';
+import 'package:habit_tracker/core/widgets/app_pickers.dart';
 
 class CreateHabitPage extends StatefulWidget {
   const CreateHabitPage({super.key});
@@ -22,6 +23,8 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
   bool _isLoose = true;
   int _masteryTarget = 21;
   bool _loadingProfile = false;
+  TimeOfDay _startTime = const TimeOfDay(hour: 12, minute: 0);
+  TimeOfDay _endTime = const TimeOfDay(hour: 13, minute: 0);
 
   @override
   void initState() {
@@ -45,6 +48,14 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
       if (mt is int && mt > 0) {
         _masteryTarget = mt;
       }
+      final startIso = profile?['default_start_time']?.toString();
+      final endIso = profile?['default_end_time']?.toString();
+      final parsedStart = _parseTimeOfDay(startIso);
+      final parsedEnd = _parseTimeOfDay(endIso);
+      if (parsedStart != null) _startTime = parsedStart;
+      if (parsedEnd != null && _isAfter(parsedEnd, _startTime)) {
+        _endTime = parsedEnd;
+      }
     } catch (_) {
       // ignore fetch errors; keep default
     } finally {
@@ -67,6 +78,8 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
       isFocused: _isFocused,
       isLooseHabit: _isLoose,
       masteryTarget: _masteryTarget,
+      startTime: _timeOfDayToDateTime(_startTime),
+      endTime: _timeOfDayToDateTime(_endTime),
       createdAt: now,
       updatedAt: now,
     );
@@ -99,6 +112,47 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
                   labelText: 'Behavior / Response (optional)',
                 ),
                 maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppTimeField(
+                      label: 'Start time',
+                      value: _startTime.format(context),
+                      onTap: () async {
+                        final picked = await showAppCupertinoTimePicker(
+                          context,
+                          initialTime: _startTime,
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _startTime = picked;
+                            if (!_isAfter(_endTime, _startTime)) {
+                              _endTime = _addMinutes(_startTime, 30);
+                            }
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AppTimeField(
+                      label: 'End time',
+                      value: _endTime.format(context),
+                      onTap: () async {
+                        final picked = await showAppCupertinoTimePicker(
+                          context,
+                          initialTime: _endTime,
+                        );
+                        if (picked != null && _isAfter(picked, _startTime)) {
+                          setState(() => _endTime = picked);
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Row(
@@ -168,6 +222,32 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
         ),
       ),
     );
+  }
+
+  TimeOfDay? _parseTimeOfDay(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return null;
+    final local = dt.toLocal();
+    return TimeOfDay(hour: local.hour, minute: local.minute);
+  }
+
+  bool _isAfter(TimeOfDay a, TimeOfDay b) {
+    final ma = a.hour * 60 + a.minute;
+    final mb = b.hour * 60 + b.minute;
+    return ma > mb;
+  }
+
+  TimeOfDay _addMinutes(TimeOfDay time, int minutes) {
+    final total = time.hour * 60 + time.minute + minutes;
+    final hour = (total ~/ 60) % 24;
+    final minute = total % 60;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  DateTime _timeOfDayToDateTime(TimeOfDay time) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
   }
 
   static String _frequencyToLabel(core.Frequency f) {

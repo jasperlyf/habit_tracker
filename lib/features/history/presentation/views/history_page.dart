@@ -95,128 +95,142 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final titleStyle = Theme.of(context)
+        .textTheme
+        .titleLarge
+        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w700);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('History'),
-        actions: [
-          IconButton(
-            onPressed: _clearing ? null : _onClearLogs,
-            icon: const Icon(Icons.delete_sweep_outlined),
-            tooltip: 'Clear logs',
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _MonthlySummary(future: _future),
-          const Divider(height: 1, color: Colors.white12),
-          Expanded(
-            child: FutureBuilder<List<HabitLog>>(
-              future: _future,
-              builder: (context, snapshot) {
-                final loading =
-                    snapshot.connectionState == ConnectionState.waiting;
-                final data = snapshot.data ?? [];
-                if (loading && data.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (data.isEmpty) {
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'History',
+                      style: titleStyle,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _clearing ? null : _onClearLogs,
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    tooltip: 'Clear logs',
+                  ),
+                ],
+              ),
+            ),
+            _MonthlySummary(future: _future),
+            const Divider(height: 1, color: Colors.white12),
+            Expanded(
+              child: FutureBuilder<List<HabitLog>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  final loading =
+                      snapshot.connectionState == ConnectionState.waiting;
+                  final data = snapshot.data ?? [];
+                  if (loading && data.isEmpty) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (data.isEmpty) {
+                    return RefreshIndicator(
+                      onRefresh: _refresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(height: 140),
+                          Center(child: Text('No logs yet')),
+                        ],
+                      ),
+                    );
+                  }
                   return RefreshIndicator(
                     onRefresh: _refresh,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [
-                        SizedBox(height: 140),
-                        Center(child: Text('No logs yet')),
-                      ],
-                    ),
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: data.length,
-                    itemBuilder: (context, index) {
-                      final log = data[index];
-                      final created = DateFormat.yMMMd()
-                          .add_jm()
-                          .format(log.createdAt.toLocal());
-                      final type = _humanizeLogType(log.logType);
-                      final title = log.title ?? '';
-                      final isCompleted =
-                          log.logType == 'habit_checkin' && log.habitId != null;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          color: const Color(0xFF1F2229),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  type,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 16,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: data.length,
+                      itemBuilder: (context, index) {
+                        final log = data[index];
+                        final created = DateFormat.yMMMd()
+                            .add_jm()
+                            .format(log.createdAt.toLocal());
+                        final type = _humanizeLogType(log.logType);
+                        final title = log.title ?? '';
+                        final isCompleted =
+                            log.logType == 'habit_checkin' && log.habitId != null;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: const Color(0xFF1F2229),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    type,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  if (isCompleted)
+                                    const Icon(Icons.check_circle,
+                                        color: Color(0xFF34C759)),
+                                ],
+                              ),
+                              if (title.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    title,
+                                    style: const TextStyle(color: Colors.white70),
                                   ),
                                 ),
-                                if (isCompleted)
-                                  const Icon(Icons.check_circle,
-                                      color: Color(0xFF34C759)),
-                              ],
-                            ),
-                            if (title.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  title,
-                                  style: const TextStyle(color: Colors.white70),
+                              if (log.habitId != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'Habit id: ${log.habitId}',
+                                    style: const TextStyle(color: Colors.white54),
+                                  ),
                                 ),
-                              ),
-                            if (log.habitId != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  'Habit id: ${log.habitId}',
+                                  'Routine id: ${log.routineId ?? '-'}',
                                   style: const TextStyle(color: Colors.white54),
                                 ),
                               ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                'Routine id: ${log.routineId ?? '-'}',
-                                style: const TextStyle(color: Colors.white54),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                'Logged $created',
-                                style: const TextStyle(
-                                  color: Colors.white38,
-                                  fontSize: 12,
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Logged $created',
+                                  style: const TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

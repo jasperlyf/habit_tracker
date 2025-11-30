@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/routine_bloc.dart';
@@ -9,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
+import 'package:habit_tracker/core/widgets/app_pickers.dart';
 import 'update_routine_page.dart';
 import 'activity_detail_page.dart';
 
@@ -181,7 +183,8 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     TimeOfDay start = lastEnd != null ? _addMinutes(lastEnd, 1) : TimeOfDay.now();
     TimeOfDay end = _addMinutes(start, 5);
 
-    bool? mood = null;
+    final descCtrl = TextEditingController();
+    String moodSelection = 'neutral';
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -212,78 +215,77 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  CupertinoTextField(
                     controller: nameCtrl,
+                    padding: const EdgeInsets.all(12),
                     style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Activity name',
-                      labelStyle: const TextStyle(color: Colors.white70),
-                      filled: true,
-                      fillColor: const Color(0xFF3C4252),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                    placeholder: 'Activity name',
+                    placeholderStyle:
+                        const TextStyle(color: Colors.white54),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2C2F3A),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  CupertinoTextField(
+                    controller: descCtrl,
+                    padding: const EdgeInsets.all(12),
+                    style: const TextStyle(color: Colors.white),
+                    placeholder: 'Description (optional)',
+                    placeholderStyle:
+                        const TextStyle(color: Colors.white54),
+                    maxLines: 3,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2C2F3A),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
-                        child: TextButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
+                        child: AppTimeField(
+                          label: 'Start',
+                          value: start.format(ctx),
+                          onTap: () async {
+                            final picked = await showAppCupertinoTimePicker(
+                              ctx,
                               initialTime: start,
-                              builder: (c, child) => Theme(
-                                data: Theme.of(context).copyWith(
-                                  colorScheme: Theme.of(context)
-                                      .colorScheme
-                                      .copyWith(primary: const Color(0xFF49526B)),
-                                ),
-                                child: child ?? const SizedBox.shrink(),
-                              ),
                             );
                             if (picked != null) {
                               setSheetState(() {
                                 start = picked;
-                                end = _addMinutes(start, 5);
+                                if (!_isAfter(end, start)) {
+                                  end = _addMinutes(start, 5);
+                                }
                               });
                             }
                           },
-                          child: Text(
-                            'Start: ${start.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: TextButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
+                        child: AppTimeField(
+                          label: 'End',
+                          value: end.format(ctx),
+                          onTap: () async {
+                            final picked = await showAppCupertinoTimePicker(
+                              ctx,
                               initialTime: end,
-                              builder: (c, child) => Theme(
-                                data: Theme.of(context).copyWith(
-                                  colorScheme: Theme.of(context)
-                                      .colorScheme
-                                      .copyWith(primary: const Color(0xFF49526B)),
-                                ),
-                                child: child ?? const SizedBox.shrink(),
-                              ),
                             );
                             if (picked != null) {
-                              setSheetState(() => end = picked);
+                              setSheetState(() {
+                                if (_isAfter(picked, start)) {
+                                  end = picked;
+                                }
+                              });
                             }
                           },
-                          child: Text(
-                            'End: ${end.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
                   const SizedBox(height: 16),
                   const Text(
                     'Activity type',
@@ -293,31 +295,26 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  StatefulBuilder(
-                    builder: (ctx, setInnerState) {
-                      return Wrap(
-                        spacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Good'),
-                            selected: mood == true,
-                            onSelected: (selected) =>
-                                setInnerState(() => mood = true),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Neutral'),
-                            selected: mood == null,
-                            onSelected: (selected) =>
-                                setInnerState(() => mood = null),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Bad'),
-                            selected: mood == false,
-                            onSelected: (selected) =>
-                                setInnerState(() => mood = false),
-                          ),
-                        ],
-                      );
+                  CupertinoSegmentedControl<String>(
+                    selectedColor: const Color(0xFF0A84FF),
+                    unselectedColor: const Color(0xFF2C2F3A),
+                    borderColor: Colors.white30,
+                    groupValue: moodSelection,
+                    onValueChanged: (value) =>
+                        setSheetState(() => moodSelection = value),
+                    children: const {
+                      'good': Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: Text('Good'),
+                      ),
+                      'neutral': Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: Text('Neutral'),
+                      ),
+                      'bad': Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: Text('Bad'),
+                      ),
                     },
                   ),
                   const SizedBox(height: 16),
@@ -334,7 +331,8 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                           'minutes': mins,
                           'start': start,
                           'end': end,
-                          'mood': mood,
+                          'description': descCtrl.text.trim(),
+                          'mood': _moodStringToBool(moodSelection),
                         });
                       },
                       style: ElevatedButton.styleFrom(
@@ -360,12 +358,13 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
       final minutes = result['minutes'] as int;
       final startResult = result['start'] as TimeOfDay;
       final endResult = result['end'] as TimeOfDay;
+      final description = (result['description'] as String?)?.trim() ?? '';
       final updated = List<Map<String, dynamic>>.from(_activities)
         ..add({
           'id': _uuid.v4(),
           'habitId': null,
           'name': title,
-          'description': '',
+          'description': description,
           'minutes': minutes,
           'start_time': _timeToIso(startResult),
           'end_time': _timeToIso(endResult),
@@ -378,16 +377,38 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     }
   }
 
+  bool _isAfter(TimeOfDay a, TimeOfDay b) {
+    final aMinutes = a.hour * 60 + a.minute;
+    final bMinutes = b.hour * 60 + b.minute;
+    return aMinutes > bMinutes;
+  }
+
+  bool? _moodStringToBool(String value) {
+    switch (value) {
+      case 'good':
+        return true;
+      case 'bad':
+        return false;
+      default:
+        return null;
+    }
+  }
+
   Future<void> _openActivityDetail(
     BuildContext context,
     RoutineModel routine,
     int index,
   ) async {
     final activity = Map<String, dynamic>.from(_activities[index]);
+    final prev = index > 0 ? Map<String, dynamic>.from(_activities[index - 1]) : null;
+    final next =
+        index < _activities.length - 1 ? Map<String, dynamic>.from(_activities[index + 1]) : null;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ActivityDetailPage(
           activity: activity,
+          previousActivity: prev,
+          nextActivity: next,
           onDelete: () async {
             Navigator.of(context).pop();
             final updated = List<Map<String, dynamic>>.from(_activities)
@@ -525,18 +546,8 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     bool isGood = activity['isGood'] as bool? ?? true;
     bool workOn = activity['workOn'] as bool? ?? false;
 
-    Future<TimeOfDay?> pick(TimeOfDay initial) => showTimePicker(
-          context: context,
-          initialTime: initial,
-          builder: (ctx, child) => Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: Theme.of(context).colorScheme.copyWith(
-                    primary: const Color(0xFF49526B),
-                  ),
-            ),
-            child: child ?? const SizedBox.shrink(),
-          ),
-        );
+    Future<TimeOfDay?> pick(TimeOfDay initial) =>
+        showAppCupertinoTimePicker(context, initialTime: initial);
 
     await showModalBottomSheet(
       context: context,
@@ -560,31 +571,37 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextButton(
-                          onPressed: () async {
+                        child: AppTimeField(
+                          label: 'Start',
+                          value: start.format(ctx),
+                          onTap: () async {
                             final picked = await pick(start);
                             if (picked != null) {
-                              setSheetState(() => start = picked);
+                              setSheetState(() {
+                                start = picked;
+                                if (!_isAfter(end, start)) {
+                                  end = _addMinutes(start, 5);
+                                }
+                              });
                             }
                           },
-                          child: Text(
-                            'Start: ${start.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: TextButton(
-                          onPressed: () async {
+                        child: AppTimeField(
+                          label: 'End',
+                          value: end.format(ctx),
+                          onTap: () async {
                             final picked = await pick(end);
                             if (picked != null) {
-                              setSheetState(() => end = picked);
+                              setSheetState(() {
+                                if (_isAfter(picked, start)) {
+                                  end = picked;
+                                }
+                              });
                             }
                           },
-                          child: Text(
-                            'End: ${end.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
                         ),
                       ),
                     ],

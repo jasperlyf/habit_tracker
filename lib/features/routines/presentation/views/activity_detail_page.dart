@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:habit_tracker/core/widgets/app_pickers.dart';
 
 class ActivityDetailPage extends StatefulWidget {
   final Map<String, dynamic> activity;
+  final Map<String, dynamic>? previousActivity;
+  final Map<String, dynamic>? nextActivity;
   final Future<void> Function()? onDelete;
   final Future<void> Function(
     String name,
@@ -16,6 +19,8 @@ class ActivityDetailPage extends StatefulWidget {
   const ActivityDetailPage({
     super.key,
     required this.activity,
+    this.previousActivity,
+    this.nextActivity,
     this.onDelete,
     this.onUpdateInfo,
     this.onToggleMood,
@@ -87,6 +92,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                 _entry('End time', _end.format(context)),
                 _entry('Duration', _formatDuration()),
                 _entry('Description', _description.isEmpty ? '—' : _description),
+                const SizedBox(height: 16),
+                _neighborSection(context),
                 const SizedBox(height: 16),
                 const Text(
                   'Activity type',
@@ -187,8 +194,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             Future<void> pickStart() async {
-              final picked = await showTimePicker(
-                context: ctx,
+              final picked = await showAppCupertinoTimePicker(
+                ctx,
                 initialTime: start,
               );
               if (picked != null) {
@@ -202,8 +209,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             }
 
             Future<void> pickEnd() async {
-              final picked = await showTimePicker(
-                context: ctx,
+              final picked = await showAppCupertinoTimePicker(
+                ctx,
                 initialTime: end,
               );
               if (picked != null && _isAfter(picked, start)) {
@@ -253,21 +260,18 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextButton(
-                          onPressed: pickStart,
-                          child: Text(
-                            'Start: ${start.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
+                        child: AppTimeField(
+                          label: 'Start',
+                          value: start.format(ctx),
+                          onTap: pickStart,
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: TextButton(
-                          onPressed: pickEnd,
-                          child: Text(
-                            'End: ${end.format(ctx)}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
+                        child: AppTimeField(
+                          label: 'End',
+                          value: end.format(ctx),
+                          onTap: pickEnd,
                         ),
                       ),
                     ],
@@ -354,6 +358,38 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     } finally {
       if (mounted) setState(() => _busyMood = false);
     }
+  }
+
+  Widget _neighborSection(BuildContext context) {
+    final beforeLabel = _describeNeighbor(widget.previousActivity, context);
+    final afterLabel = _describeNeighbor(widget.nextActivity, context);
+    if (beforeLabel == null && afterLabel == null) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (beforeLabel != null)
+          _entry('Before this', beforeLabel),
+        if (afterLabel != null)
+          _entry('After this', afterLabel),
+      ],
+    );
+  }
+
+  String? _describeNeighbor(Map<String, dynamic>? activity, BuildContext context) {
+    if (activity == null) return null;
+    final name = activity['name']?.toString() ??
+        activity['title']?.toString() ??
+        'Activity';
+    final start = _parseTime(activity['start_time']);
+    final end = _parseTime(activity['end_time']);
+    final startLabel = start != null ? start.format(context) : null;
+    final endLabel = end != null ? end.format(context) : null;
+    if (startLabel != null && endLabel != null) {
+      return '$name • $startLabel - $endLabel';
+    }
+    return name;
   }
 
   Future<void> _handleWorkOnChange(bool value) async {

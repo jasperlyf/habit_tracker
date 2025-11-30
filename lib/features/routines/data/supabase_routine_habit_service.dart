@@ -110,24 +110,26 @@ class SupabaseRoutineHabitService {
     final title = (activity['name'] ?? activity['title'] ?? 'Activity')
         .toString()
         .trim();
-    final res = await client
-        .from('habits')
-        .insert({
-          'id': newHabitId,
-          'user_id': userId,
+      final res = await client
+          .from('habits')
+          .insert({
+            'id': newHabitId,
+            'user_id': userId,
           'title': title.isEmpty ? 'Activity' : title,
           'description': activity['description'],
           'cue': activity['start_time'],
           'craving': null,
           'response': activity['description'],
           'reward': null,
-          'routine_id': routineId,
-          'routine_habit_id': routineHabitId,
-          'is_focused': false,
-          'is_loose': false,
-          'created_at': now,
-          'updated_at': now,
-        })
+            'routine_id': routineId,
+            'routine_habit_id': routineHabitId,
+            'is_focused': false,
+            'is_loose': false,
+            'start_time': activity['start_time'],
+            'end_time': activity['end_time'],
+            'created_at': now,
+            'updated_at': now,
+          })
         .select('id')
         .maybeSingle();
     final id = res?['id']?.toString() ?? newHabitId;
