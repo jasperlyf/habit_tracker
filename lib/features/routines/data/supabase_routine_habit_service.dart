@@ -201,7 +201,7 @@ class SupabaseRoutineHabitService {
       'description': description,
       'start_time': startIso,
       'end_time': endIso,
-      'is_good_activity': true,
+      'is_good_activity': null,
       'is_convertible_to_habit': true,
       'position': position,
     });

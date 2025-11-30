@@ -10,10 +10,12 @@ class Habit extends Equatable {
   final String reward;
   final core.Frequency frequency;
   final int completions;
+  final int streak;
   final bool isFocused;
   final bool isLooseHabit;
   final String? routineId;
   final bool completedToday;
+  final DateTime? lastCheckAt;
   final int masteryTarget;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -27,10 +29,12 @@ class Habit extends Equatable {
     this.reward = '',
     this.frequency = core.Frequency.daily,
     this.completions = 0,
+    this.streak = 0,
     this.isFocused = false,
     this.isLooseHabit = true,
     this.routineId,
     this.completedToday = false,
+    this.lastCheckAt,
     this.masteryTarget = 21,
     required this.createdAt,
     required this.updatedAt,
@@ -45,10 +49,12 @@ class Habit extends Equatable {
     String? reward,
     core.Frequency? frequency,
     int? completions,
+    int? streak,
     bool? isFocused,
     bool? isLooseHabit,
     String? routineId,
     bool? completedToday,
+    DateTime? lastCheckAt,
     int? masteryTarget,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -62,10 +68,12 @@ class Habit extends Equatable {
       reward: reward ?? this.reward,
       frequency: frequency ?? this.frequency,
       completions: completions ?? this.completions,
+      streak: streak ?? this.streak,
       isFocused: isFocused ?? this.isFocused,
       isLooseHabit: isLooseHabit ?? this.isLooseHabit,
       routineId: routineId ?? this.routineId,
       completedToday: completedToday ?? this.completedToday,
+      lastCheckAt: lastCheckAt ?? this.lastCheckAt,
       masteryTarget: masteryTarget ?? this.masteryTarget,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -82,10 +90,12 @@ class Habit extends Equatable {
     reward,
     frequency,
     completions,
+    streak,
     isFocused,
     isLooseHabit,
     routineId,
     completedToday,
+    lastCheckAt,
     masteryTarget,
     createdAt,
     updatedAt,

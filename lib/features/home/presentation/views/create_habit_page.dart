@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:habit_tracker/features/habits/domain/entities/habit.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
+import 'package:habit_tracker/features/home/domain/entities/habit.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/core/constants.dart' as core;
 import 'package:habit_tracker/features/auth/data/supabase_profile_service.dart';
 

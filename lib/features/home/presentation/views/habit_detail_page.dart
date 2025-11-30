@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:habit_tracker/features/habits/domain/entities/habit.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
+import 'package:habit_tracker/features/home/domain/entities/habit.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_service.dart';
@@ -71,27 +71,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
 
   Future<void> _deleteHabit(BuildContext context) async {
     final bloc = context.read<HabitsBloc>();
-    final routineId = _habit.routineId;
-    if (routineId != null) {
-      // Remove from routine_habits as well.
-      try {
-        final activities =
-            await _routineHabitService.fetchActivities(routineId);
-        final filtered = activities
-            .where(
-              (a) =>
-                  a['habitId']?.toString() != _habit.id &&
-                  a['habit_id']?.toString() != _habit.id,
-            )
-            .toList();
-        await _routineHabitService.replaceActivities(
-          routineId: routineId,
-          activities: filtered,
-        );
-      } catch (_) {
-        // ignore errors to keep UI responsive
-      }
-    }
     bloc.add(DeleteHabit(_habit.id));
     if (context.mounted) Navigator.of(context).pop();
   }

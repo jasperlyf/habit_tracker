@@ -7,9 +7,10 @@ import '../../data/models/routine_model.dart';
 import '../../data/supabase_routine_habit_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
 import 'update_routine_page.dart';
+import 'activity_detail_page.dart';
 
 class RoutineDetailPage extends StatefulWidget {
   final String routineId;
@@ -136,25 +137,6 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     });
   }
 
-  String? _validateActivityTimeline(List<Map<String, dynamic>> list) {
-    int? previousEndMinutes;
-    for (final activity in list) {
-      final start = _parseTime(activity['start_time']);
-      final end = _parseTime(activity['end_time']);
-      if (start == null || end == null) continue;
-      final startMinutes = start.hour * 60 + start.minute;
-      final endMinutes = end.hour * 60 + end.minute;
-      if (endMinutes <= startMinutes) {
-        return 'Each activity must end after it starts.';
-      }
-      if (previousEndMinutes != null && startMinutes <= previousEndMinutes) {
-        return 'Activities must have unique times and occur one after another.';
-      }
-      previousEndMinutes = endMinutes;
-    }
-    return null;
-  }
-
   String _earliestStart(BuildContext context) {
     TimeOfDay? earliest;
     for (final a in _activities) {
@@ -199,6 +181,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     TimeOfDay start = lastEnd != null ? _addMinutes(lastEnd, 1) : TimeOfDay.now();
     TimeOfDay end = _addMinutes(start, 5);
 
+    bool? mood = null;
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
@@ -221,7 +204,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Add Activity',
+                    'Create Activity',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -301,6 +284,43 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Activity type',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  StatefulBuilder(
+                    builder: (ctx, setInnerState) {
+                      return Wrap(
+                        spacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Good'),
+                            selected: mood == true,
+                            onSelected: (selected) =>
+                                setInnerState(() => mood = true),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Neutral'),
+                            selected: mood == null,
+                            onSelected: (selected) =>
+                                setInnerState(() => mood = null),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Bad'),
+                            selected: mood == false,
+                            onSelected: (selected) =>
+                                setInnerState(() => mood = false),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     height: 46,
@@ -314,6 +334,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                           'minutes': mins,
                           'start': start,
                           'end': end,
+                          'mood': mood,
                         });
                       },
                       style: ElevatedButton.styleFrom(
@@ -348,12 +369,144 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
           'minutes': minutes,
           'start_time': _timeToIso(startResult),
           'end_time': _timeToIso(endResult),
-          'isGood': true,
+          'isGood': result['mood'] as bool?,
           'workOn': false,
           'position': _activities.length + 1,
         });
       await _save(routine, updated);
+      return;
     }
+  }
+
+  Future<void> _openActivityDetail(
+    BuildContext context,
+    RoutineModel routine,
+    int index,
+  ) async {
+    final activity = Map<String, dynamic>.from(_activities[index]);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ActivityDetailPage(
+          activity: activity,
+          onDelete: () async {
+            Navigator.of(context).pop();
+            final updated = List<Map<String, dynamic>>.from(_activities)
+              ..removeAt(index);
+            await _save(routine, updated);
+          },
+          onToggleMood: (value) async {
+            await _setActivityMood(routine, index, value);
+          },
+          onToggleWorkOn: (value) async {
+            await _setActivityWorkOn(routine, index, value);
+          },
+          onUpdateInfo: (name, description, start, end) async {
+            await _updateActivityInfo(
+              routine,
+              index,
+              name: name,
+              description: description,
+              start: start,
+              end: end,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _recalculateTimeline(
+    List<Map<String, dynamic>> list,
+    TimeOfDay baseStart,
+  ) {
+    final recalculated = <Map<String, dynamic>>[];
+    TimeOfDay currentStart = baseStart;
+    for (final activity in list) {
+      final duration = _activityDurationMinutes(activity);
+      final newEnd = _addMinutes(currentStart, duration);
+      recalculated.add({
+        ...activity,
+        'start_time': _timeToIso(currentStart),
+        'end_time': _timeToIso(newEnd),
+        'minutes': duration,
+      });
+      currentStart = newEnd;
+    }
+    return recalculated;
+  }
+
+  int _activityDurationMinutes(Map<String, dynamic> activity) {
+    final rawMinutes = activity['minutes'];
+    if (rawMinutes is num && rawMinutes > 0) {
+      return rawMinutes.toInt();
+    }
+    final start = _parseTime(activity['start_time']);
+    final end = _parseTime(activity['end_time']);
+    if (start != null && end != null) {
+      final startMin = start.hour * 60 + start.minute;
+      final endMin = end.hour * 60 + end.minute;
+      final diff = endMin - startMin;
+      if (diff > 0) return diff;
+    }
+    return 15;
+  }
+
+  Future<void> _toggleWorkOn(RoutineModel routine, int index) async {
+    final updated = List<Map<String, dynamic>>.from(_activities);
+    final current = Map<String, dynamic>.from(updated[index]);
+    final next = !(current['workOn'] == true);
+    await _setActivityWorkOn(routine, index, next, base: updated);
+  }
+
+  Future<void> _setActivityWorkOn(
+    RoutineModel routine,
+    int index,
+    bool value, {
+    List<Map<String, dynamic>>? base,
+  }) async {
+    final updated = base ?? List<Map<String, dynamic>>.from(_activities);
+    final current = Map<String, dynamic>.from(updated[index]);
+    updated[index] = {
+      ...current,
+      'workOn': value,
+      'isConvertibleToHabit': value,
+      'is_convertible_to_habit': value,
+    };
+    await _save(routine, updated);
+  }
+
+  Future<void> _setActivityMood(
+    RoutineModel routine,
+    int index,
+    bool? value,
+  ) async {
+    final updated = List<Map<String, dynamic>>.from(_activities);
+    final current = Map<String, dynamic>.from(updated[index]);
+    updated[index] = {
+      ...current,
+      'isGood': value,
+    };
+    await _save(routine, updated);
+  }
+
+  Future<void> _updateActivityInfo(
+    RoutineModel routine,
+    int index, {
+    required String name,
+    required String description,
+    required TimeOfDay start,
+    required TimeOfDay end,
+  }) async {
+    final updated = List<Map<String, dynamic>>.from(_activities);
+    final current = Map<String, dynamic>.from(updated[index]);
+    updated[index] = {
+      ...current,
+      'name': name,
+      'description': description,
+      'start_time': _timeToIso(start),
+      'end_time': _timeToIso(end),
+    };
+    await _save(routine, updated);
   }
 
   Future<void> _editActivity(
@@ -520,15 +673,6 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     final normalized = List<Map<String, dynamic>>.from(activities);
     final habitsToRemove = <String>[];
     _sortActivitiesByStart(normalized);
-    final validationError = _validateActivityTimeline(normalized);
-    if (validationError != null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(validationError)),
-        );
-      }
-      return;
-    }
     for (var i = 0; i < normalized.length; i++) {
       final workOn = normalized[i]['workOn'] == true ||
           normalized[i]['isConvertibleToHabit'] == true ||
@@ -644,8 +788,6 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF49526B),
-        foregroundColor: Colors.white,
         onPressed: () {
           final bloc = context.read<RoutineBloc>();
           final state = bloc.state;
@@ -843,23 +985,48 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                         : ReorderableListView.builder(
                             itemCount: _activities.length,
                             onReorder: (oldIndex, newIndex) async {
+                              if (_activities.isEmpty) return;
+                              final baseStart =
+                                  _parseTime(_activities.first['start_time']) ??
+                                      TimeOfDay.now();
                               setState(() {
                                 if (newIndex > oldIndex) newIndex -= 1;
                                 final item = _activities.removeAt(oldIndex);
                                 _activities.insert(newIndex, item);
+                                _activities =
+                                    _recalculateTimeline(_activities, baseStart);
                               });
                               await _save(routine, _activities);
                             },
                             itemBuilder: (context, index) {
                               final activity = _activities[index];
+                              final mood = activity['isGood'];
+                              final bool? isGood = mood is bool ? mood : null;
+                              Color cardColor;
+                              Color borderColor;
+                              if (isGood == true) {
+                                cardColor = Colors.green.withOpacity(0.12);
+                                borderColor = Colors.green.withOpacity(0.4);
+                              } else if (isGood == false) {
+                                cardColor = Colors.red.withOpacity(0.12);
+                                borderColor = Colors.red.withOpacity(0.4);
+                              } else {
+                                cardColor = const Color(0xFF1B1E23);
+                                borderColor = Colors.white12;
+                              }
                               return Card(
                                 key: ValueKey(activity['id']),
-                                color: const Color(0xFF1B1E23),
+                                color: cardColor,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: borderColor),
                                 ),
                                 child: ListTile(
-                                  onTap: () => _editActivity(context, routine, index),
+                                  onTap: () => _openActivityDetail(
+                                    context,
+                                    routine,
+                                    index,
+                                  ),
                                   leading: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -891,48 +1058,10 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      Chip(
-                                        label: Text(
-                                          activity['isGood'] == false
-                                              ? 'Bad'
-                                              : 'Good',
-                                        ),
-                                        backgroundColor:
-                                            activity['isGood'] == false
-                                                ? Colors.red.withOpacity(0.2)
-                                                : Colors.green.withOpacity(0.2),
-                                        labelStyle: TextStyle(
-                                          color: activity['isGood'] == false
-                                              ? Colors.redAccent
-                                              : Colors.greenAccent,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if (activity['workOn'] == true)
-                                        const Chip(
-                                          label: Text('Work on'),
-                                          backgroundColor: Colors.blueGrey,
-                                          labelStyle:
-                                              TextStyle(color: Colors.white),
-                                        ),
-                                      Chip(
-                                        label: Text(
-                                          '${activity['minutes'] ?? ''} min',
-                                        ),
-                                        backgroundColor: Colors.white12,
-                                        labelStyle: const TextStyle(
-                                          color: Colors.white70,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                  subtitle: null,
                                   trailing: IconButton(
                                     icon: const Icon(
-                                      Icons.delete,
+                                      Icons.close,
                                       color: Colors.white,
                                     ),
                                     onPressed: () async {

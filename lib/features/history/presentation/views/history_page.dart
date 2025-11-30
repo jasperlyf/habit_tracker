@@ -106,73 +106,167 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List<HabitLog>>(
-        future: _future,
-        builder: (context, snapshot) {
-          final loading =
-              snapshot.connectionState == ConnectionState.waiting;
-          final data = snapshot.data ?? [];
-          if (loading && data.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (data.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 140),
-                  Center(
-                    child: Text('No logs yet'),
-                  ),
-                ],
-              ),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: data.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final log = data[index];
-                final created =
-                    DateFormat.yMMMd().add_jm().format(log.createdAt.toLocal());
-                final type = _humanizeLogType(log.logType);
-                final routine = log.routineId ?? '-';
-                final habitId = log.habitId;
-                final title = log.title ?? '';
-                return Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ListTile(
-                    title: Text(type,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (title.isNotEmpty) Text(title),
-                        if (habitId != null) Text('Habit id: $habitId'),
-                        Text('Routine id: $routine'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Logged: $created',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: Colors.grey),
-                        ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _MonthlySummary(future: _future),
+          const Divider(height: 1, color: Colors.white12),
+          Expanded(
+            child: FutureBuilder<List<HabitLog>>(
+              future: _future,
+              builder: (context, snapshot) {
+                final loading =
+                    snapshot.connectionState == ConnectionState.waiting;
+                final data = snapshot.data ?? [];
+                if (loading && data.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (data.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 140),
+                        Center(child: Text('No logs yet')),
                       ],
                     ),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: data.length,
+                    itemBuilder: (context, index) {
+                      final log = data[index];
+                      final created = DateFormat.yMMMd()
+                          .add_jm()
+                          .format(log.createdAt.toLocal());
+                      final type = _humanizeLogType(log.logType);
+                      final title = log.title ?? '';
+                      final isCompleted =
+                          log.logType == 'habit_checkin' && log.habitId != null;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: const Color(0xFF1F2229),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  type,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                if (isCompleted)
+                                  const Icon(Icons.check_circle,
+                                      color: Color(0xFF34C759)),
+                              ],
+                            ),
+                            if (title.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  title,
+                                  style: const TextStyle(color: Colors.white70),
+                                ),
+                              ),
+                            if (log.habitId != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Habit id: ${log.habitId}',
+                                  style: const TextStyle(color: Colors.white54),
+                                ),
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Routine id: ${log.routineId ?? '-'}',
+                                style: const TextStyle(color: Colors.white54),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Logged $created',
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 );
               },
             ),
-          );
-        },
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _MonthlySummary extends StatelessWidget {
+  final Future<List<HabitLog>> future;
+  const _MonthlySummary({required this.future});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<HabitLog>>(
+      future: future,
+      builder: (context, snapshot) {
+        final data = snapshot.data ?? [];
+        final completed = data
+            .where((log) => log.logType == 'habit_checkin')
+            .length;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          color: const Color(0xFF1C1F27),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Monthly recap',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$completed completed check-ins this month',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Detailed habit recap coming soon',
+                style: TextStyle(color: Colors.white54),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

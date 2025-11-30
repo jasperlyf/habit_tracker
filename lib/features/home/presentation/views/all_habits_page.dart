@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_bloc.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_event.dart';
-import 'package:habit_tracker/features/habits/presentation/bloc/habits_state.dart';
-import 'package:habit_tracker/features/habits/presentation/views/habit_detail_page.dart';
-import 'package:habit_tracker/features/habits/presentation/views/create_habit_page.dart';
-import 'package:habit_tracker/features/habits/domain/entities/habit.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
+import 'package:habit_tracker/features/home/presentation/bloc/habits_state.dart';
+import 'package:habit_tracker/features/home/presentation/views/habit_detail_page.dart';
+import 'package:habit_tracker/features/home/presentation/views/create_habit_page.dart';
+import 'package:habit_tracker/features/home/domain/entities/habit.dart';
 
 class AllHabitsPage extends StatelessWidget {
   const AllHabitsPage({super.key});

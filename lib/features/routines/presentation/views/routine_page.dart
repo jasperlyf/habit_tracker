@@ -5,6 +5,7 @@ import '../bloc/routine_bloc.dart';
 import '../bloc/routine_event.dart';
 import '../bloc/routine_state.dart';
 import '../../data/models/routine_model.dart';
+import '../../data/supabase_routine_habit_service.dart';
 import 'routine_detail_page.dart';
 
 class RoutinePage extends StatefulWidget {
@@ -15,6 +16,9 @@ class RoutinePage extends StatefulWidget {
 }
 
 class _RoutinePageState extends State<RoutinePage> {
+  final _routineHabitService = SupabaseRoutineHabitService();
+  final Map<String, DateTime?> _startTimes = {};
+  bool _loadingTimes = false;
 
   Future<void> _openCreate(
     BuildContext context, {
@@ -60,6 +64,39 @@ class _RoutinePageState extends State<RoutinePage> {
     }
   }
 
+  DateTime? _parseStart(dynamic value) {
+    if (value is String) {
+      try {
+        return DateTime.parse(value).toLocal();
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<void> _loadStartTimes(List<RoutineModel> routines) async {
+    final missing = routines.where((r) => !_startTimes.containsKey(r.id)).toList();
+    if (missing.isEmpty || _loadingTimes) return;
+    setState(() => _loadingTimes = true);
+    final newEntries = <String, DateTime?>{};
+    for (final routine in missing) {
+      final activities = await _routineHabitService.fetchActivities(routine.id);
+      DateTime? earliest;
+      for (final act in activities) {
+        final start = _parseStart(act['start_time']);
+        if (start == null) continue;
+        if (earliest == null || start.isBefore(earliest)) {
+          earliest = start;
+        }
+      }
+      newEntries[routine.id] = earliest;
+    }
+    if (!mounted) return;
+    setState(() {
+      _loadingTimes = false;
+      _startTimes.addAll(newEntries);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -94,6 +131,16 @@ class _RoutinePageState extends State<RoutinePage> {
             }
             if (state is RoutineLoaded) {
               final routines = state.routines;
+              _loadStartTimes(routines);
+              final sorted = List<RoutineModel>.from(routines)
+                ..sort((a, b) {
+                  final at = _startTimes[a.id];
+                  final bt = _startTimes[b.id];
+                  if (at == null && bt == null) return 0;
+                  if (at == null) return 1;
+                  if (bt == null) return -1;
+                  return at.compareTo(bt);
+                });
               final totalItems = routines.length + 1;
               return GridView.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -104,14 +151,16 @@ class _RoutinePageState extends State<RoutinePage> {
                 ),
                 itemCount: totalItems,
                 itemBuilder: (context, index) {
-                  if (index == routines.length) {
+                  if (index == sorted.length) {
                     return _CreateRoutineCard(onTap: () => _openCreate(context));
                   }
-                  final r = routines[index];
+                  final r = sorted[index];
                   return Card(
-                    color: const Color(0xFF1B1E23),
+                    color: const Color(0xFF1F2229),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
+                      side: const BorderSide(color: Colors.white12),
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(18),
@@ -126,17 +175,19 @@ class _RoutinePageState extends State<RoutinePage> {
                         );
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(12.0),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              width: 42,
-                              height: 42,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2E3340),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: Text(
@@ -145,7 +196,7 @@ class _RoutinePageState extends State<RoutinePage> {
                                     : '?',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 18,
+                                  fontSize: 20,
                                   color: Colors.white,
                                 ),
                               ),
@@ -157,7 +208,7 @@ class _RoutinePageState extends State<RoutinePage> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 16,
+                                fontSize: 18,
                                 color: Colors.white,
                               ),
                             ),
@@ -167,13 +218,14 @@ class _RoutinePageState extends State<RoutinePage> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white70,
-                                fontSize: 12,
+                                fontSize: 13,
                               ),
                             ),
                             Align(
                               alignment: Alignment.bottomRight,
                               child: IconButton(
                                 icon: const Icon(Icons.delete, size: 18),
+                                color: Colors.white60,
                                 onPressed: () async {
                                   final confirm = await showDialog<bool>(
                                     context: context,
@@ -226,24 +278,31 @@ class _CreateRoutineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white10,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Colors.white24),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white12),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3A3A3C), Color(0xFF1F1F21)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(24),
         onTap: onTap,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: const [
-              Icon(Icons.add, color: Colors.white70),
+              Icon(Icons.add, color: Colors.white, size: 28),
               SizedBox(height: 6),
               Text(
                 'Create routine',
-                style: TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),

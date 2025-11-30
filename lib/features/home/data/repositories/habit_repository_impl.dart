@@ -17,8 +17,18 @@ class HabitRepositoryImpl implements HabitRepository {
   final List<Habit> _localStore = [];
   final SupabaseHistoryService _historyService;
 
-  HabitModel _fromDb(Map<String, dynamic> map, Set<String> completedToday) {
+  HabitModel _fromDb(Map<String, dynamic> map) {
     final id = map['id'].toString();
+    final lastCheckRaw = map['last_check_at'];
+    DateTime? lastCheckAt;
+    if (lastCheckRaw != null) {
+      try {
+        lastCheckAt = DateTime.parse(lastCheckRaw.toString()).toLocal();
+      } catch (_) {}
+    }
+    final now = DateTime.now();
+    final completedToday =
+        lastCheckAt != null && _isSameDay(lastCheckAt, now);
     return HabitModel(
       id: id,
       name: (map['title'] ?? map['name'] ?? '').toString(),
@@ -28,10 +38,12 @@ class HabitRepositoryImpl implements HabitRepository {
       reward: map['reward']?.toString() ?? '',
       frequency: _parseFrequency(map['frequency']),
       completions: (map['completions'] as int?) ?? 0,
+      streak: (map['streak'] as int?) ?? 0,
       isFocused: map['is_focused'] == true,
       isLooseHabit: map['is_loose'] == true,
       routineId: map['routine_id']?.toString(),
-      completedToday: completedToday.contains(id),
+      completedToday: completedToday,
+      lastCheckAt: lastCheckAt,
       masteryTarget: (map['mastery_target'] as int?) ?? 21,
       createdAt: DateTime.parse(map['created_at'].toString()),
       updatedAt: DateTime.parse(map['updated_at'].toString()),
@@ -46,6 +58,9 @@ class HabitRepositoryImpl implements HabitRepository {
     return core.Frequency.values[idx];
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Map<String, dynamic> _toDb(Habit habit) {
     return {
       'id': habit.id,
@@ -57,43 +72,28 @@ class HabitRepositoryImpl implements HabitRepository {
       'reward': habit.reward,
       'frequency': habit.frequency.index,
       'completions': habit.completions,
+      'streak': habit.streak,
       'is_focused': habit.isFocused,
       'is_loose': habit.isLooseHabit,
       'routine_id': habit.routineId,
+      'last_check_at': habit.lastCheckAt?.toUtc().toIso8601String(),
       'mastery_target': habit.masteryTarget,
       'created_at': habit.createdAt.toIso8601String(),
       'updated_at': habit.updatedAt.toIso8601String(),
     };
   }
 
-  Future<Set<String>> _completedToday(String userId) async {
-    final now = DateTime.now().toUtc();
-    final start = DateTime.utc(now.year, now.month, now.day);
-    final end = start.add(const Duration(days: 1));
-    final logs = await _client
-        .from('habit_logs')
-        .select('habit_id')
-        .eq('user_id', userId)
-        .gte('completed_at', start.toIso8601String())
-        .lt('completed_at', end.toIso8601String());
-    return (logs as List)
-        .map((e) => (e as Map)['habit_id']?.toString())
-        .whereType<String>()
-        .toSet();
-  }
-
   @override
   Future<List<Habit>> getHabits() async {
     final user = _client.auth.currentUser;
     if (user == null) return List.unmodifiable(_localStore);
-    final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
         .select()
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
     return (res as List)
-        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map), completedToday))
+        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map)))
         .toList(growable: false);
   }
 
@@ -160,23 +160,58 @@ class HabitRepositoryImpl implements HabitRepository {
       final index = _localStore.indexWhere((h) => h.id == id);
       if (index != -1) {
         final h = _localStore[index];
-        _localStore[index] = h.copyWith(
-          completions: h.completions + 1,
-          updatedAt: DateTime.now(),
-        );
+        if (h.completedToday) {
+          final now = DateTime.now();
+          _localStore[index] = h.copyWith(
+            completions: (h.completions - 1).clamp(0, h.completions),
+            streak: (h.streak - 1).clamp(0, h.streak),
+            completedToday: false,
+            lastCheckAt: null,
+            updatedAt: DateTime.now(),
+          );
+        } else {
+          final now = DateTime.now();
+          _localStore[index] = h.copyWith(
+            completions: h.completions + 1,
+            streak: h.streak + 1,
+            completedToday: true,
+            lastCheckAt: now,
+            updatedAt: DateTime.now(),
+          );
+        }
       }
       return;
     }
-    final completedToday = await _completedToday(user.id);
-    if (completedToday.contains(id)) return;
     final maybe = await _client
         .from('habits')
-        .select('completions')
+        .select('completions, streak, title, last_check_at')
         .eq('id', id)
         .eq('user_id', user.id)
         .maybeSingle();
     final current = (maybe?['completions'] as int?) ?? 0;
-    final nowIso = DateTime.now().toIso8601String();
+    final previousStreak = (maybe?['streak'] as int?) ?? 0;
+    DateTime? lastCheckAt;
+    final lastRaw = maybe?['last_check_at'];
+    if (lastRaw != null) {
+      try {
+        lastCheckAt = DateTime.parse(lastRaw.toString()).toLocal();
+      } catch (_) {}
+    }
+    final nowLocal = DateTime.now();
+    final checkedToday =
+        lastCheckAt != null && _isSameDay(lastCheckAt, nowLocal);
+    if (checkedToday) {
+      await _undoCompleteOnline(
+        userId: user.id,
+        habitId: id,
+        currentCompletions: current,
+        currentStreak: previousStreak,
+      );
+      return;
+    }
+    final nowUtc = DateTime.now().toUtc();
+    final nowIso = nowUtc.toIso8601String();
+    final nextStreak = previousStreak + 1;
     await _client.from('habit_logs').insert({
       'id': _uuid.v4(),
       'habit_id': id,
@@ -186,11 +221,57 @@ class HabitRepositoryImpl implements HabitRepository {
     });
     await _client
         .from('habits')
-        .update({'completions': current + 1, 'updated_at': nowIso})
+        .update({
+          'completions': current + 1,
+          'streak': nextStreak,
+          'last_check_at': nowIso,
+          'updated_at': nowIso,
+        })
         .eq('id', id)
         .eq('user_id', user.id);
     final title = maybe?['title']?.toString();
     await _historyService.logHabitCheckin(id, title: title);
+  }
+
+  Future<void> _undoCompleteOnline({
+    required String userId,
+    required String habitId,
+    required int currentCompletions,
+    required int currentStreak,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final start = DateTime.utc(now.year, now.month, now.day);
+    final logs = await _client
+        .from('habit_logs')
+        .select('id')
+        .eq('habit_id', habitId)
+        .eq('user_id', userId)
+        .gte('completed_at', start.toIso8601String())
+        .order('completed_at', ascending: false);
+    final ids = (logs as List?)
+        ?.map((e) => (e as Map)['id']?.toString())
+        .whereType<String>()
+        .toList();
+    if (ids == null || ids.isEmpty) return;
+    final nowIso = DateTime.now().toIso8601String();
+    final quoted = ids.map((id) => '"$id"').join(',');
+    await _client
+        .from('habit_logs')
+        .delete()
+        .filter('id', 'in', '($quoted)');
+    final newCompletions =
+        (currentCompletions - 1).clamp(0, currentCompletions);
+    final newStreak = (currentStreak - 1).clamp(0, currentStreak);
+    await _client
+        .from('habits')
+        .update({
+          'completions': newCompletions,
+          'streak': newStreak,
+          'last_check_at': null,
+          'updated_at': nowIso,
+        })
+        .eq('id', habitId)
+        .eq('user_id', userId);
   }
 
   @override
@@ -199,14 +280,13 @@ class HabitRepositoryImpl implements HabitRepository {
     if (user == null) {
       return _localStore.where((h) => h.isFocused).toList(growable: false);
     }
-    final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
         .select()
         .eq('user_id', user.id)
         .eq('is_focused', true);
     return (res as List)
-        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map), completedToday))
+        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map)))
         .toList(growable: false);
   }
 
@@ -216,14 +296,13 @@ class HabitRepositoryImpl implements HabitRepository {
     if (user == null) {
       return _localStore.where((h) => h.isLooseHabit).toList(growable: false);
     }
-    final completedToday = await _completedToday(user.id);
     final res = await _client
         .from('habits')
         .select()
         .eq('user_id', user.id)
         .eq('is_loose', true);
     return (res as List)
-        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map), completedToday))
+        .map((e) => _fromDb(Map<String, dynamic>.from(e as Map)))
         .toList(growable: false);
   }
 }

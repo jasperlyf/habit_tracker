@@ -9,6 +9,8 @@ class Habit {
   final String? reward;
   final String? routineId;
   final String? routineHabitId;
+  final int streak;
+  final DateTime? lastCheckAt;
   final bool isFocused;
   final bool isLoose;
   final DateTime createdAt;
@@ -25,6 +27,8 @@ class Habit {
     this.reward,
     this.routineId,
     this.routineHabitId,
+    this.streak = 0,
+    this.lastCheckAt,
     this.isFocused = false,
     this.isLoose = false,
     required this.createdAt,
@@ -43,6 +47,10 @@ class Habit {
       reward: map['reward'],
       routineId: map['routine_id'],
       routineHabitId: map['routine_habit_id'],
+      streak: map['streak'] ?? 0,
+      lastCheckAt: map['last_check_at'] != null
+          ? DateTime.parse(map['last_check_at'])
+          : null,
       isFocused: map['is_focused'] ?? false,
       isLoose: map['is_loose'] ?? false,
       createdAt: DateTime.parse(map['created_at']),
@@ -62,6 +70,8 @@ class Habit {
       'reward': reward,
       'routine_id': routineId,
       'routine_habit_id': routineHabitId,
+      'streak': streak,
+      'last_check_at': lastCheckAt?.toIso8601String(),
       'is_focused': isFocused,
       'is_loose': isLoose,
       'created_at': createdAt.toIso8601String(),
