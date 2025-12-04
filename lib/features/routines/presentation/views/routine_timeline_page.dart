@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
-import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'package:habit_tracker/features/routines/presentation/views/routine_detail_page.dart';
 import '../bloc/routine_bloc.dart';
 
@@ -16,16 +15,15 @@ class RoutineTimelinePage extends StatefulWidget {
 }
 
 class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
-  final _habitService = SupabaseRoutineHabitService();
-  late Future<void> _loadFuture;
   final List<_RoutineActivity> _activities = [];
   List<_TimelineEntry> _entries = [];
   int _viewIndex = 0;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadFuture = _loadActivities();
+    _loadActivities();
   }
 
   Future<void> _loadActivities() async {
@@ -33,7 +31,7 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
     final defaultStart = DateTime(now.year, now.month, now.day, 12, 0);
     final loaded = <_RoutineActivity>[];
     for (final routine in widget.routines) {
-      final activities = await _habitService.fetchActivities(routine.id);
+      final activities = routine.activities;
       if (activities.isEmpty) continue;
       for (final activity in activities) {
         final start = _parseTime(activity['start_time']) ?? defaultStart;
@@ -57,6 +55,7 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
         ..clear()
         ..addAll(loaded);
       _entries = _buildEntriesForView(_viewIndex);
+      _loading = false;
     });
   }
 
@@ -78,80 +77,66 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
       final results = <_TimelineEntry>[];
       for (var day = 0; day < 7; day++) {
         final dayStart = startOfWeek.add(Duration(days: day));
-        for (final act in _activities) {
-          final start = DateTime(
-            dayStart.year,
-            dayStart.month,
-            dayStart.day,
-            act.start.hour,
-            act.start.minute,
-          );
-          final end = start.add(act.end.difference(act.start));
-          results.add(
-            _TimelineEntry(
-              routineId: act.routineId,
-              routineName: act.routineName,
-              activityName: act.activityName,
-              start: start,
-              end: end,
-            ),
-          );
-        }
+        results.addAll(_buildEntriesForDay(dayStart));
       }
       results.sort((a, b) => a.start.compareTo(b.start));
       return results;
     }
     final dayStart = DateTime(now.year, now.month, now.day + view);
-    final dayEntries = _activities
-        .map(
-          (act) => _TimelineEntry(
-            routineId: act.routineId,
-            routineName: act.routineName,
-            activityName: act.activityName,
-            start: DateTime(
-              dayStart.year,
-              dayStart.month,
-              dayStart.day,
-              act.start.hour,
-              act.start.minute,
-            ),
-            end: DateTime(
-              dayStart.year,
-              dayStart.month,
-              dayStart.day,
-              act.end.hour,
-              act.end.minute,
-            ),
-          ),
-        )
-        .toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
+    final dayEntries = _buildEntriesForDay(dayStart);
+    dayEntries.sort((a, b) => a.start.compareTo(b.start));
     return dayEntries;
+  }
+
+  List<_TimelineEntry> _buildEntriesForDay(DateTime dayStart) {
+    final entries = <_TimelineEntry>[];
+    for (final act in _activities) {
+      final start = DateTime(
+        dayStart.year,
+        dayStart.month,
+        dayStart.day,
+        act.start.hour,
+        act.start.minute,
+      );
+      final end = DateTime(
+        dayStart.year,
+        dayStart.month,
+        dayStart.day,
+        act.end.hour,
+        act.end.minute,
+      );
+      entries.add(
+        _TimelineEntry(
+          routineId: act.routineId,
+          routineName: act.routineName,
+          activityName: act.activityName,
+          start: start,
+          end: end.isAfter(start) ? end : start.add(const Duration(minutes: 15)),
+        ),
+      );
+    }
+    return entries;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1114),
+      backgroundColor: const Color(0xFF050608),
       appBar: AppBar(
-        title: const Text('Full Day Timeline'),
-        backgroundColor: const Color(0xFF0F1114),
+        backgroundColor: const Color(0xFF050608),
         foregroundColor: Colors.white,
         elevation: 0,
+        title: const Text('Full Day Schedule'),
       ),
-      body: FutureBuilder<void>(
-        future: _loadFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
+      body: _loading
+          ? const Center(
               child: CircularProgressIndicator(color: Colors.white),
-            );
-          }
-          return Column(
+            )
+          : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: CupertinoSegmentedControl<int>(
                   padding: const EdgeInsets.all(4),
                   groupValue: _viewIndex,
@@ -177,7 +162,23 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
                   },
                 ),
               ),
-              _RoutineLegend(routines: widget.routines),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Legend',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _RoutineLegend(routines: widget.routines),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
               Expanded(
                 child: _viewIndex == 2
@@ -188,9 +189,7 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
                       ),
               ),
             ],
-          );
-        },
-      ),
+          ),
     );
   }
 }
@@ -390,9 +389,6 @@ class _TimelineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duration = entry.end.difference(entry.start).inMinutes;
-    final color = _colorForRoutine(entry.routineId);
-    final startLabel = TimeOfDay.fromDateTime(entry.start).format(context);
-    final endLabel = TimeOfDay.fromDateTime(entry.end).format(context);
     return GestureDetector(
       onTap: () {
         Navigator.of(context).push(
@@ -407,48 +403,33 @@ class _TimelineCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            colors: [color.withOpacity(0.85), color.withOpacity(0.5)],
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1F202A), Color(0xFF14161F)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
+          border: Border.all(color: Colors.white10),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$startLabel – $endLabel',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
               entry.activityName,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            Text(
-              entry.routineName,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               '$duration min',
               style: const TextStyle(
                 color: Colors.white60,
-                fontSize: 12,
+                fontSize: 13,
               ),
             ),
           ],

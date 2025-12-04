@@ -7,7 +7,7 @@ import 'package:habit_tracker/features/routines/data/repositories/routine_reposi
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_bloc.dart';
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_event.dart';
 import 'package:habit_tracker/features/routines/presentation/views/routine_detail_page.dart';
-import 'package:habit_tracker/features/routines/presentation/views/routine_page.dart';
+import 'package:habit_tracker/features/routines/presentation/views/routine_timeline_page.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_state.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
@@ -350,34 +350,32 @@ class _HomePageState extends State<HomePage> {
                   context.read<HabitsBloc>().add(MarkComplete(habit.id)),
             ),
           ] else ...[
-            _sectionHeader(
-              context,
-              title: 'My Routines',
-              onViewAll: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BlocProvider(
-                      create: (_) => RoutineBloc(
-                        repository: RoutineRepositoryImpl(),
-                      )..add(LoadRoutines()),
-                      child: Scaffold(
-                        appBar: AppBar(
-                          backgroundColor: const Color(0xFF0F1114),
-                          foregroundColor: Colors.white,
-                          title: const Text('Routines'),
-                          leading: BackButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                        ),
-                        body: const RoutinePage(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'My Routines',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final routines =
+                        _routineSchedules.map((e) => e.routine).toList();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => RoutineTimelinePage(routines: routines),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Full day schedule',
+                    style: TextStyle(color: Colors.white70),
                   ),
-                );
-                if (mounted) {
-                  await _loadRoutineStatus();
-                }
-              },
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             _RoutineList(
@@ -1238,12 +1236,6 @@ class _WeekStrip extends StatelessWidget {
   }
 }
 
-class _RoutineSchedule {
-  final RoutineModel routine;
-  final DateTime? start;
-  _RoutineSchedule({required this.routine, required this.start});
-}
-
 class _RoutineList extends StatelessWidget {
   final bool loading;
   final List<_RoutineSchedule> schedules;
@@ -1314,12 +1306,11 @@ class _RoutineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = _RoutineMetrics.fromRoutine(context, routine);
-    final startLabel = nextStart != null
-        ? TimeOfDay.fromDateTime(nextStart!).format(context)
-        : metrics.startLabel;
-    final displayName = routine.name.trim().isEmpty
-        ? 'Routine'
-        : routine.name.trim();
+    final scheduleLabel = nextStart != null
+        ? '${TimeOfDay.fromDateTime(nextStart!).format(context)} · ${metrics.endLabel}'
+        : metrics.windowLabel;
+    final displayName =
+        routine.name.trim().isEmpty ? 'Routine' : routine.name.trim();
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -1378,7 +1369,7 @@ class _RoutineTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        metrics.windowLabel,
+                        scheduleLabel,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -1391,20 +1382,13 @@ class _RoutineTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            Text(
-              startLabel,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-              ),
-            ),
-            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Ends ${metrics.endLabel}',
+                    routine.description?.isNotEmpty == true
+                        ? routine.description!
+                        : 'Total activities: ${metrics.activityCount}',
                     style: const TextStyle(color: Colors.white60),
                   ),
                 ),
@@ -1553,6 +1537,12 @@ class _RoutineMetrics {
       completedActivities: routine.activities.length,
     );
   }
+}
+
+class _RoutineSchedule {
+  final RoutineModel routine;
+  final DateTime? start;
+  _RoutineSchedule({required this.routine, required this.start});
 }
 
 enum _HomeSection { habits, routines }
