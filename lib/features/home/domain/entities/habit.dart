@@ -20,6 +20,7 @@ class Habit extends Equatable {
   final DateTime? startTime;
   final DateTime? endTime;
   final String? mood;
+  final bool notificationEnabled;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -42,6 +43,7 @@ class Habit extends Equatable {
     this.startTime,
     this.endTime,
     this.mood,
+    this.notificationEnabled = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -65,6 +67,7 @@ class Habit extends Equatable {
     DateTime? startTime,
     DateTime? endTime,
     String? mood,
+    bool? notificationEnabled,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -87,6 +90,8 @@ class Habit extends Equatable {
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       mood: mood ?? this.mood,
+      notificationEnabled:
+          notificationEnabled ?? this.notificationEnabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -112,6 +117,7 @@ class Habit extends Equatable {
     startTime,
     endTime,
     mood,
+    notificationEnabled,
     createdAt,
     updatedAt,
   ];

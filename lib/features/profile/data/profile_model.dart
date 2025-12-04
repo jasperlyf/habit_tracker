@@ -1,5 +1,6 @@
 class ProfileModel {
   final String id;
+  final String? name;
   final String? email;
   final String? identityStatement;
   final List<String> traits;
@@ -10,6 +11,7 @@ class ProfileModel {
 
   const ProfileModel({
     required this.id,
+    this.name,
     this.email,
     this.identityStatement,
     this.traits = const [],
@@ -22,6 +24,7 @@ class ProfileModel {
   factory ProfileModel.fromMap(Map<String, dynamic> map) {
     return ProfileModel(
       id: map['id'].toString(),
+      name: map['name'] as String?,
       email: map['email'] as String?,
       identityStatement: map['identity_statement'] as String?,
       traits: (map['traits'] as List<dynamic>?)
@@ -41,6 +44,7 @@ class ProfileModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'name': name,
       'email': email,
       'identity_statement': identityStatement,
       'traits': traits,

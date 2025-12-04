@@ -49,3 +49,12 @@ class ToggleFocus extends HabitsEvent {
   @override
   List<Object?> get props => [id];
 }
+
+class ToggleHabitNotification extends HabitsEvent {
+  final Habit habit;
+  final bool enabled;
+  const ToggleHabitNotification(this.habit, this.enabled);
+
+  @override
+  List<Object?> get props => [habit, enabled];
+}

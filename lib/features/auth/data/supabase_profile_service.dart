@@ -18,6 +18,7 @@ class SupabaseProfileService {
   Future<void> upsertProfile({
     required String identityStatement,
     required List<String> traits,
+    String? name,
     int? masteryTarget,
     DateTime? defaultStartTime,
     DateTime? defaultEndTime,
@@ -29,6 +30,7 @@ class SupabaseProfileService {
     await client.from('profiles').upsert({
       'id': user.id,
       'email': user.email,
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
       'identity_statement': identityStatement,
       'traits': traits,
       if (masteryTarget != null) 'mastery_target': masteryTarget,

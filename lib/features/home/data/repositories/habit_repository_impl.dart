@@ -69,6 +69,7 @@ class HabitRepositoryImpl implements HabitRepository {
       startTime: startTime,
       endTime: endTime,
       mood: map['mood']?.toString(),
+      notificationEnabled: map['notification_enabled'] == true,
       createdAt: DateTime.parse(map['created_at'].toString()),
       updatedAt: DateTime.parse(map['updated_at'].toString()),
     );
@@ -107,6 +108,7 @@ class HabitRepositoryImpl implements HabitRepository {
       'start_time': start.toUtc().toIso8601String(),
       'end_time': end.toUtc().toIso8601String(),
       'mood': habit.mood,
+      'notification_enabled': habit.notificationEnabled,
       'created_at': habit.createdAt.toIso8601String(),
       'updated_at': habit.updatedAt.toIso8601String(),
     };

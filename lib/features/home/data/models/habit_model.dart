@@ -22,6 +22,7 @@ class HabitModel extends Habit {
     super.startTime,
     super.endTime,
     super.mood,
+    super.notificationEnabled,
     required super.createdAt,
     required super.updatedAt,
   });
@@ -54,6 +55,9 @@ class HabitModel extends Habit {
           ? DateTime.parse(map['endTime'] as String)
           : null,
       mood: map['mood'] as String?,
+      notificationEnabled: map['notificationEnabled'] as bool? ??
+          map['notification_enabled'] as bool? ??
+          false,
       createdAt: DateTime.parse(map['createdAt'] as String),
       updatedAt: DateTime.parse(map['updatedAt'] as String),
     );
@@ -79,6 +83,8 @@ class HabitModel extends Habit {
       'startTime': startTime?.toIso8601String(),
       'endTime': endTime?.toIso8601String(),
       'mood': mood,
+      'notificationEnabled': notificationEnabled,
+      'notification_enabled': notificationEnabled,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };

@@ -69,6 +69,16 @@ class _ProgressPageState extends State<ProgressPage> {
         date: day,
       );
     });
+    final nonZeroStats = weeklyStats.where((stat) => stat.total > 0).toList();
+    final avgPercent = nonZeroStats.isEmpty
+        ? 0.0
+        : nonZeroStats.fold<double>(
+                0,
+                (sum, stat) =>
+                    sum + (stat.completed / stat.total)) /
+            nonZeroStats.length;
+    final bestStreak =
+        habits.fold<int>(0, (max, h) => math.max(max, h.streak));
     return _ProgressData(
       totalHabits: total,
       completedToday: completed,
@@ -76,6 +86,8 @@ class _ProgressPageState extends State<ProgressPage> {
       weekStart: startOfWeek,
       monthCounts: monthCounts,
       monthStart: monthStart,
+      averagePercent: avgPercent,
+      bestStreak: bestStreak,
     );
   }
 
@@ -131,24 +143,24 @@ class _ProgressPageState extends State<ProgressPage> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   Text(
-                    'My Progress',
+                    'Chart',
                     style: Theme.of(context)
                         .textTheme
-                        .titleLarge
-                        ?.copyWith(fontSize: 22),
+                        .headlineMedium
+                        ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Daily completion and weekly check-ins',
+                    'Track your progress over time.',
                     style: Theme.of(context)
                         .textTheme
-                        .bodySmall
+                        .bodyMedium
                         ?.copyWith(color: Colors.white60),
                   ),
                   const SizedBox(height: 24),
-                  _ProgressHeroCard(
-                    totalHabits: data.totalHabits,
-                    completed: data.completedToday,
+                  _SummaryRow(
+                    averagePercent: data.averagePercent,
+                    bestStreak: data.bestStreak,
                   ),
                   const SizedBox(height: 20),
                   _WeeklyChartCard(
@@ -219,6 +231,8 @@ class _ProgressData {
   final DateTime weekStart;
   final Map<DateTime, int> monthCounts;
   final DateTime monthStart;
+  final double averagePercent;
+  final int bestStreak;
 
   _ProgressData({
     required this.totalHabits,
@@ -227,72 +241,93 @@ class _ProgressData {
     required this.weekStart,
     required this.monthCounts,
     required this.monthStart,
+    required this.averagePercent,
+    required this.bestStreak,
   });
 }
 
-class _ProgressHeroCard extends StatelessWidget {
-  final int totalHabits;
-  final int completed;
+class _SummaryRow extends StatelessWidget {
+  final double averagePercent;
+  final int bestStreak;
 
-  const _ProgressHeroCard({
-    required this.totalHabits,
-    required this.completed,
+  const _SummaryRow({
+    required this.averagePercent,
+    required this.bestStreak,
   });
 
   @override
   Widget build(BuildContext context) {
-    final percent = totalHabits == 0 ? 0.0 : completed / totalHabits;
+    final percentValue = (averagePercent * 100).clamp(0, 100).round();
+    return Row(
+      children: [
+        Expanded(
+          child: _SummaryCard(
+            label: 'Average',
+            value: '$percentValue%',
+            icon: Icons.trending_up_outlined,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _SummaryCard(
+            label: 'Best Streak',
+            value: '$bestStreak',
+            icon: Icons.local_fire_department_outlined,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+
+  const _SummaryCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(22),
         gradient: const LinearGradient(
-          colors: [Color(0xFF0A84FF), Color(0xFF5AC8FA)],
+          colors: [Color(0xFF1C1F24), Color(0xFF121419)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border: Border.all(color: Colors.white10),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.4),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: const [
-              Icon(Icons.bolt, color: Colors.white),
-              SizedBox(width: 8),
-              Text(
-                'Today',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          Icon(icon, color: Colors.white70),
+          const SizedBox(height: 16),
           Text(
-            '$completed of $totalHabits habits checked in',
+            value,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: percent.clamp(0, 1),
-              minHeight: 10,
-              backgroundColor: Colors.white24,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
-            percent == 0
-                ? 'No check-ins yet'
-                : '${(percent * 100).round()}% complete',
-            style: const TextStyle(color: Colors.white70),
+            label,
+            style: const TextStyle(color: Colors.white54),
           ),
         ],
       ),
@@ -344,7 +379,7 @@ class _WeeklyChartCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Weekly check-ins',
+                'This week',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -475,7 +510,7 @@ class _MonthlyCalendarCard extends StatelessWidget {
               const Icon(Icons.calendar_today, color: Colors.white70, size: 18),
               const SizedBox(width: 8),
               Text(
-                'Monthly check-ins',
+                'Monthly overview',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,

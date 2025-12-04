@@ -2,6 +2,8 @@ import 'package:bloc/bloc.dart';
 import 'habits_event.dart';
 import 'habits_state.dart';
 import '../../domain/repositories/habit_repository.dart';
+import 'package:habit_tracker/core/notifications/notification_service.dart';
+import '../../domain/entities/habit.dart';
 
 class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
   final HabitRepository repository;
@@ -13,12 +15,16 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
     on<DeleteHabit>(_onDelete);
     on<MarkComplete>(_onMarkComplete);
     on<ToggleFocus>(_onToggleFocus);
+    on<ToggleHabitNotification>(_onToggleNotification);
   }
 
   Future<void> _onLoad(LoadHabits event, Emitter<HabitsState> emit) async {
     emit(HabitsLoading());
     try {
       final list = await repository.getHabits();
+      for (final habit in list) {
+        await _updateReminder(habit);
+      }
       emit(HabitsLoaded(list));
     } catch (e) {
       emit(HabitError(e.toString()));
@@ -28,6 +34,7 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
   Future<void> _onAdd(AddHabit event, Emitter<HabitsState> emit) async {
     try {
       await repository.addHabit(event.habit);
+      await _updateReminder(event.habit);
       final list = await repository.getHabits();
       emit(HabitsLoaded(list));
     } catch (e) {
@@ -38,6 +45,7 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
   Future<void> _onUpdate(UpdateHabit event, Emitter<HabitsState> emit) async {
     try {
       await repository.updateHabit(event.habit);
+      await _updateReminder(event.habit);
       final list = await repository.getHabits();
       emit(HabitsLoaded(list));
     } catch (e) {
@@ -47,6 +55,7 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
 
   Future<void> _onDelete(DeleteHabit event, Emitter<HabitsState> emit) async {
     try {
+      await NotificationService.instance.cancelHabitReminder(event.id);
       await repository.deleteHabit(event.id);
       final list = await repository.getHabits();
       emit(HabitsLoaded(list));
@@ -86,5 +95,35 @@ class HabitsBloc extends Bloc<HabitsEvent, HabitsState> {
     } catch (e) {
       emit(HabitError(e.toString()));
     }
+  }
+
+  Future<void> _onToggleNotification(
+    ToggleHabitNotification event,
+    Emitter<HabitsState> emit,
+  ) async {
+    try {
+      final updatedHabit = event.habit.copyWith(
+        notificationEnabled: event.enabled,
+        updatedAt: DateTime.now(),
+      );
+      await repository.updateHabit(updatedHabit);
+      await _updateReminder(updatedHabit);
+      final list = await repository.getHabits();
+      emit(HabitsLoaded(list));
+    } catch (e) {
+      emit(HabitError(e.toString()));
+    }
+  }
+
+  Future<void> _updateReminder(Habit habit) async {
+    if (!habit.notificationEnabled || habit.startTime == null) {
+      await NotificationService.instance.cancelHabitReminder(habit.id);
+      return;
+    }
+    await NotificationService.instance.scheduleHabitReminder(
+      habitId: habit.id,
+      title: habit.name,
+      startTime: habit.startTime!,
+    );
   }
 }

@@ -8,9 +8,26 @@ import '../features/home/data/repositories/habit_repository_impl.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../core/theme/theme_cubit.dart';
 import 'router.dart';
+import '../core/notifications/notification_service.dart';
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key});
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  @override
+  void initState() {
+    super.initState();
+    _initNotifications();
+  }
+
+  Future<void> _initNotifications() async {
+    await NotificationService.instance.init();
+    await NotificationService.instance.requestPermissions();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +37,15 @@ class App extends StatelessWidget {
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
           BlocProvider<HabitsBloc>(
-            create: (context) => HabitsBloc(
-              repository: RepositoryProvider.of<HabitRepository>(context),
-            )..add(LoadHabits()),
+            create: (context) {
+              final bloc = HabitsBloc(
+                repository: RepositoryProvider.of<HabitRepository>(context),
+              )..add(LoadHabits());
+              NotificationService.instance.onCheckIn =
+                  (habitId) => bloc.add(MarkComplete(habitId));
+              NotificationService.instance.onSkip = (_) {};
+              return bloc;
+            },
           ),
           BlocProvider<AuthBloc>(
             create: (_) => AuthBloc(),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
+import 'core/notifications/notification_service.dart';
 
 // TODO: Replace with your Supabase project values.
 const String _supabaseUrl = 'https://fcogqmvamadozuifipjh.supabase.co';
@@ -16,6 +17,5 @@ Future<void> main() async {
     // Log and continue running the app even if Supabase init fails.
     debugPrint('Supabase init failed: $e');
   }
-
   runApp(const App());
 }

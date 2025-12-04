@@ -26,10 +26,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   Future<void> _onSignUp(SignUpRequested event, Emitter<AuthState> emit) async {
     emit(AuthLoading());
     try {
-      await Supabase.instance.client.auth.signUp(
+      final response = await Supabase.instance.client.auth.signUp(
         email: event.email,
         password: event.password,
       );
+      final user = response.user;
+      if (user != null) {
+        await Supabase.instance.client.from('profiles').upsert({
+          'id': user.id,
+          'email': user.email,
+          'name': event.name.trim(),
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+      }
       emit(AuthAuthenticated());
     } catch (e) {
       emit(AuthUnauthenticated(message: e.toString()));

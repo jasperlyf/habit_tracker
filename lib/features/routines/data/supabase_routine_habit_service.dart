@@ -41,12 +41,12 @@ class SupabaseRoutineHabitService {
     }).toList();
   }
 
-  Future<void> replaceActivities({
+  Future<Map<String, String>> replaceActivities({
     required String routineId,
     required List<Map<String, dynamic>> activities,
   }) async {
     final client = _client;
-    if (client == null) return;
+    if (client == null) return {};
     final user = client.auth.currentUser;
 
     // Normalize payload for Supabase columns. Caller must supply a valid
@@ -55,6 +55,7 @@ class SupabaseRoutineHabitService {
     // create a habit to obtain an id.
     final payload = <Map<String, dynamic>>[];
     final moodUpdates = <Map<String, String?>>[];
+    final linkedHabits = <String, String>{};
     for (final raw in activities) {
       final id = raw['id']?.toString();
       final routineHabitId = (id != null && id.length == 36) ? id : _uuid.v4();
@@ -96,6 +97,9 @@ class SupabaseRoutineHabitService {
         'is_convertible_to_habit': raw['workOn'] ?? false,
         'position': raw['position'],
       });
+      if (habitId != null && habitId.isNotEmpty) {
+        linkedHabits[routineHabitId] = habitId;
+      }
     }
 
     await client.from('routine_habits').delete().eq('routine_id', routineId);
@@ -110,6 +114,21 @@ class SupabaseRoutineHabitService {
           .update({'mood': update['mood']})
           .eq('id', habitId);
     }
+    final now = DateTime.now().toIso8601String();
+    for (final entry in payload) {
+      final habitId = entry['habit_id']?.toString();
+      if (habitId == null || habitId.isEmpty) continue;
+      await client
+          .from('habits')
+          .update({
+            'routine_id': entry['routine_id'],
+            'routine_habit_id': entry['id'],
+            'is_loose': false,
+            'updated_at': now,
+          })
+          .eq('id', habitId);
+    }
+    return linkedHabits;
   }
 
   Future<String> _createHabitForActivity({

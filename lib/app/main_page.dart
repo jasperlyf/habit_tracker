@@ -29,54 +29,61 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: null,
-      body: _pages[_currentIndex],
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E222B).withOpacity(0.95),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
+      extendBody: true,
+      body: Stack(
+        children: [
+          Positioned.fill(child: _pages[_currentIndex]),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E222B).withOpacity(0.95),
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.25),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: CupertinoTabBar(
-                currentIndex: _currentIndex,
-                onTap: _onTap,
-                backgroundColor: Colors.transparent,
-                activeColor: Colors.white,
-                inactiveColor: Colors.white60,
-                border: const Border(top: BorderSide.none),
-                items: const [
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.checklist),
-                    label: 'Home',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: CupertinoTabBar(
+                    currentIndex: _currentIndex,
+                    onTap: _onTap,
+                    backgroundColor: Colors.transparent,
+                    activeColor: Colors.white,
+                    inactiveColor: Colors.white60,
+                    border: const Border(top: BorderSide.none),
+                    items: const [
+                      BottomNavigationBarItem(
+                        icon: Icon(Icons.checklist),
+                        label: 'Home',
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(Icons.menu_book_rounded),
+                        label: 'Learn',
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(Icons.show_chart_outlined),
+                        label: 'Chart',
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(Icons.history_toggle_off),
+                        label: 'History',
+                      ),
+                    ],
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.school),
-                    label: 'Learn',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.timeline),
-                    label: 'Progress',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.history),
-                    label: 'History',
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

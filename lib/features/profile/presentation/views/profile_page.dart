@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/core/theme/app_theme.dart';
 import 'package:habit_tracker/core/utils/identity_store.dart';
@@ -246,32 +247,45 @@ class _ProfilePageState extends State<ProfilePage> {
         final loading = snapshot.connectionState == ConnectionState.waiting;
         final data = snapshot.data;
         final email = data?['email'] as String?;
+        final name = data?['name'] as String?;
+        final displayName = (name != null && name.trim().isNotEmpty)
+            ? name.trim()
+            : (email ?? 'Anonymous');
         final statement = data?['identity_statement'] as String? ??
             IdentityStore.instance.identityStatement ??
             'Set your identity statement in onboarding.';
         final traits = (data?['traits'] as List<dynamic>?)
                 ?.whereType<String>()
                 .toList() ??
-            IdentityStore.instance.traits;
+              IdentityStore.instance.traits;
         final masteryTarget = data?['mastery_target'] as int? ?? _masteryTarget;
         _masteryTarget = masteryTarget;
 
         return Scaffold(
           backgroundColor: AppTheme.background,
-          appBar: AppBar(
-            title: const Text('Profile'),
-            backgroundColor: AppTheme.background,
-            surfaceTintColor: AppTheme.background,
-            elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => context.go('/main'),
-            ),
-          ),
           body: SafeArea(
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: () => context.go('/main'),
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    ),
+                    const Text(
+                      'Profile',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 if (loading) ...[
                   const Center(
                     child: Padding(
@@ -281,13 +295,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
                 _ProfileHeroCard(
+                  name: displayName,
                   email: email ?? 'Anonymous',
-                  masteryTarget: masteryTarget,
-                  startTime: _defaultStartTime,
-                  endTime: _defaultEndTime,
-                ),
-                const SizedBox(height: 20),
-                _IdentityCard(
                   statement: statement,
                   traits: traits,
                   onEditTraits: () async {
@@ -302,46 +311,247 @@ class _ProfilePageState extends State<ProfilePage> {
                   },
                 ),
                 const SizedBox(height: 20),
-                _SettingsCard(
-                  masteryTarget: masteryTarget,
-                  onEditMastery: () async {
-                    final newTarget = await Navigator.of(context).push<int>(
-                      MaterialPageRoute(
-                        builder: (_) => const MasteryTargetPage(),
-                      ),
-                    );
-                    if (newTarget != null && mounted) {
-                      setState(() {
-                        _masteryTarget = newTarget;
-                        _profileFuture = _loadProfile();
-                      });
-                    }
-                  },
-                  defaultTimes:
-                      '${_defaultStartTime.format(context)} - ${_defaultEndTime.format(context)}',
-                  onEditTimes: _updatingDefaultTimes ? null : _editDefaultTimes,
-                  editingTimes: _updatingDefaultTimes,
+                _ProfileSection(
+                  title: 'Account',
+                  items: [
+                    _ProfileSectionItem(
+                      title: 'Mastery target',
+                      subtitle: '$masteryTarget times',
+                      onTap: () async {
+                        final newTarget =
+                            await Navigator.of(context).push<int>(
+                          MaterialPageRoute(
+                            builder: (_) => const MasteryTargetPage(),
+                          ),
+                        );
+                        if (newTarget != null && mounted) {
+                          setState(() {
+                            _masteryTarget = newTarget;
+                            _profileFuture = _loadProfile();
+                          });
+                        }
+                      },
+                    ),
+                    _ProfileSectionItem(
+                      title: 'Default start & end',
+                      subtitle:
+                          '${_defaultStartTime.format(context)} - ${_defaultEndTime.format(context)}',
+                      trailing: _updatingDefaultTimes
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
+                      onTap: _updatingDefaultTimes ? null : _editDefaultTimes,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () async {
+                _ProfileSection(
+                  title: 'Support',
+                  items: [
+                    _ProfileSectionItem(
+                      title: 'Help & Support',
+                      onTap: _showSupportSheet,
+                    ),
+                    _ProfileSectionItem(
+                      title: 'Privacy Policy',
+                      onTap: _showPrivacySheet,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _LogoutButton(
+                  onSignOut: () async {
                     await IdentityStore.instance.clear();
                     await Supabase.instance.client.auth.signOut();
                     if (!context.mounted) return;
                     context.go('/welcome');
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C2C2E),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showSupportSheet() {
+    final messenger = ScaffoldMessenger.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF161a23),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SheetHandle(),
+                const SizedBox(height: 16),
+                const Text(
+                  'Help & Support',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Reach out when you need a boost or browse quick tips to stay on track.',
+                  style: TextStyle(color: Colors.white70, height: 1.4),
+                ),
+                const SizedBox(height: 20),
+                _SheetTile(
+                  icon: Icons.menu_book_outlined,
+                  title: 'Guides & tutorials',
+                  subtitle: 'Walk through morning and evening routines step by step.',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Guides are coming soon. Stay tuned!'),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _SheetTile(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'Community check-ins',
+                  subtitle: 'Share wins, ask questions, and learn from others.',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Community spaces open up in a future update.'),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _SheetTile(
+                  icon: Icons.alternate_email,
+                  title: 'Email support',
+                  subtitle: 'support@ascent.app',
+                  onTap: () {
+                    Clipboard.setData(
+                      const ClipboardData(text: 'support@ascent.app'),
+                    );
+                    Navigator.of(sheetCtx).pop();
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Support email copied.')),
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5AC8FA),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    child: const Text(
+                      'I still need help',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showPrivacySheet() {
+    final messenger = ScaffoldMessenger.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF161a23),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SheetHandle(),
+                const SizedBox(height: 16),
+                const Text(
+                  'Privacy at Ascent',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Your routines and reflections belong to you. We only store what is needed to keep your data in sync.',
+                  style: TextStyle(color: Colors.white70, height: 1.4),
+                ),
+                const SizedBox(height: 20),
+                const _SheetTile(
+                  icon: Icons.lock_outline,
+                  title: 'Encrypted sync',
+                  subtitle:
+                      'Habits, routines, and streaks are stored securely with Supabase and transmitted over SSL.',
+                ),
+                const SizedBox(height: 12),
+                const _SheetTile(
+                  icon: Icons.visibility_off_outlined,
+                  title: 'No ads or reselling',
+                  subtitle:
+                      'We never share or sell your personal data. Analytics are anonymized to improve the app only.',
+                ),
+                const SizedBox(height: 12),
+                const _SheetTile(
+                  icon: Icons.auto_delete_outlined,
+                  title: 'Easy export & delete',
+                  subtitle:
+                      'Download your data or wipe it entirely at any time from Settings → Danger Zone.',
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(sheetCtx).pop();
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Full privacy policy will live on ascent.app/policy soon.'),
+                      ),
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.white24),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                   ),
-                  child: const Text(
-                    'Sign out',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  child: const Text('Read the full policy'),
                 ),
               ],
             ),
@@ -353,16 +563,18 @@ class _ProfilePageState extends State<ProfilePage> {
 }
 
 class _ProfileHeroCard extends StatelessWidget {
+  final String name;
   final String email;
-  final int masteryTarget;
-  final TimeOfDay startTime;
-  final TimeOfDay endTime;
+  final String statement;
+  final List<String> traits;
+  final VoidCallback onEditTraits;
 
   const _ProfileHeroCard({
+    required this.name,
     required this.email,
-    required this.masteryTarget,
-    required this.startTime,
-    required this.endTime,
+    required this.statement,
+    required this.traits,
+    required this.onEditTraits,
   });
 
   @override
@@ -374,247 +586,293 @@ class _ProfileHeroCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
-          colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
+          colors: [Color(0xFF2A2C42), Color(0xFF14151F)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border: Border.all(color: Colors.white10),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.45),
+            blurRadius: 22,
+            offset: const Offset(0, 18),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               CircleAvatar(
-                radius: 28,
-                backgroundColor: Colors.white24,
+                radius: 34,
+                backgroundColor: Colors.white.withOpacity(0.2),
                 child: Text(
                   initials,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 26,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  email,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      email,
+                      style: const TextStyle(color: Colors.white60),
+                    ),
+                  ],
                 ),
+              ),
+              IconButton(
+                onPressed: onEditTraits,
+                icon: const Icon(Icons.edit, color: Colors.white60),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _HeroStat(
-                  label: 'Mastery target',
-                  value: '$masteryTarget',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _HeroStat(
-                  label: 'Default time',
-                  value:
-                      '${startTime.format(context)} - ${endTime.format(context)}',
-                ),
-              ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              statement,
+              style: const TextStyle(color: Colors.white70, height: 1.4),
+            ),
           ),
+          if (traits.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: traits
+                    .map(
+                      (t) => Chip(
+                        backgroundColor: Colors.white12,
+                        label: Text(
+                          t,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _HeroStat extends StatelessWidget {
-  final String label;
-  final String value;
+class _ProfileSection extends StatelessWidget {
+  final String title;
+  final List<_ProfileSectionItem> items;
 
-  const _HeroStat({required this.label, required this.value});
+  const _ProfileSection({required this.title, required this.items});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white24,
-        borderRadius: BorderRadius.circular(18),
+        color: const Color(0xFF1F2229),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
+            title,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IdentityCard extends StatelessWidget {
-  final String statement;
-  final List<String> traits;
-  final VoidCallback onEditTraits;
-
-  const _IdentityCard({
-    required this.statement,
-    required this.traits,
-    required this.onEditTraits,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F2229),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Identity',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: onEditTraits,
-                child: const Text('Edit'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            statement,
-            style: const TextStyle(
-              color: Colors.white,
               fontSize: 15,
-              height: 1.4,
             ),
           ),
           const SizedBox(height: 12),
-          if (traits.isNotEmpty)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: traits
-                  .map(
-                    (t) => Chip(
-                      label: Text(
-                        t,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      backgroundColor: Colors.white10,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            )
-          else
-            const Text(
-              'No traits yet. Complete onboarding to set them.',
-              style: TextStyle(color: Colors.white54),
-            ),
+          ...[
+            for (var i = 0; i < items.length; i++) ...[
+              _ProfileSectionTile(item: items[i]),
+              if (i != items.length - 1)
+                const Divider(color: Colors.white12),
+            ],
+          ],
         ],
       ),
     );
   }
 }
 
-class _SettingsCard extends StatelessWidget {
-  final int masteryTarget;
-  final VoidCallback onEditMastery;
-  final String defaultTimes;
-  final VoidCallback? onEditTimes;
-  final bool editingTimes;
+class _ProfileSectionItem {
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final Widget? trailing;
 
-  const _SettingsCard({
-    required this.masteryTarget,
-    required this.onEditMastery,
-    required this.defaultTimes,
-    required this.onEditTimes,
-    required this.editingTimes,
+  const _ProfileSectionItem({
+    required this.title,
+    this.subtitle,
+    this.onTap,
+    this.trailing,
+  });
+}
+
+class _ProfileSectionTile extends StatelessWidget {
+  final _ProfileSectionItem item;
+
+  const _ProfileSectionTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        item.title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: item.subtitle != null
+          ? Text(
+              item.subtitle!,
+              style: const TextStyle(color: Colors.white70),
+            )
+          : null,
+      trailing: item.trailing ??
+          const Icon(Icons.chevron_right, color: Colors.white54),
+      onTap: item.onTap,
+    );
+  }
+}
+
+class _LogoutButton extends StatelessWidget {
+  final Future<void> Function() onSignOut;
+
+  const _LogoutButton({required this.onSignOut});
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: () => onSignOut(),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF2C2C2E),
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+      ),
+      child: const Text(
+        'Sign out',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: Container(
+        width: 44,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Colors.white24,
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  const _SheetTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F2229),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Mastery target',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1f222b),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: Colors.white70),
             ),
-            subtitle: Text(
-              '$masteryTarget times',
-              style: const TextStyle(color: Colors.white70),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: Colors.white70, height: 1.3),
+                  ),
+                ],
+              ),
             ),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-            onTap: onEditMastery,
-          ),
-          const Divider(color: Colors.white12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Default start & end',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              defaultTimes,
-              style: const TextStyle(color: Colors.white70),
-            ),
-            trailing: editingTimes
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right, color: Colors.white54),
-            onTap: onEditTimes,
-          ),
-        ],
+            if (onTap != null)
+              const Icon(Icons.chevron_right, color: Colors.white30),
+          ],
+        ),
       ),
     );
   }

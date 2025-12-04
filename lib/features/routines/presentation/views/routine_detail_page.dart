@@ -1,4 +1,3 @@
-import 'package:characters/characters.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,7 +24,6 @@ class RoutineDetailPage extends StatefulWidget {
 
 class _RoutineHeroCard extends StatelessWidget {
   final String name;
-  final String? description;
   final String start;
   final String end;
   final int totalMinutes;
@@ -33,30 +31,39 @@ class _RoutineHeroCard extends StatelessWidget {
 
   const _RoutineHeroCard({
     required this.name,
-    required this.description,
     required this.start,
     required this.end,
     required this.totalMinutes,
     required this.activityCount,
   });
 
+  String get _durationLabel {
+    if (totalMinutes <= 0) return '--';
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours > 0 && minutes > 0) {
+      return '${hours}h ${minutes}m';
+    }
+    if (hours > 0) return '${hours}h';
+    return '${minutes}m';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final initial =
-        name.isNotEmpty ? name.characters.first.toUpperCase() : 'R';
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
-          colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
+          colors: [Color(0xFF1E2230), Color(0xFF11131C)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
+        border: Border.all(color: Colors.white12),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFAF52DE).withOpacity(0.2),
+            color: Colors.black.withOpacity(0.45),
             blurRadius: 20,
             offset: const Offset(0, 12),
           ),
@@ -67,19 +74,6 @@ class _RoutineHeroCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white.withOpacity(0.18),
-                child: Text(
-                  initial,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,129 +82,45 @@ class _RoutineHeroCard extends StatelessWidget {
                       name,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 22,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      description?.isNotEmpty == true
-                          ? description!
-                          : 'No description yet',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                      '$activityCount activities scheduled',
+                      style: const TextStyle(color: Colors.white60),
                     ),
                   ],
                 ),
               ),
+              const Icon(Icons.repeat, color: Colors.white60),
             ],
           ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final statWidth =
-                  (constraints.maxWidth - 12) / 2; // two columns per row
-              return Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: statWidth,
-                    child: _HeroStat(label: 'Start', value: start),
-                  ),
-                  SizedBox(
-                    width: statWidth,
-                    child: _HeroStat(label: 'End', value: end),
-                  ),
-                  SizedBox(
-                    width: statWidth,
-                    child: _HeroStat(label: 'Total', value: '${totalMinutes} min'),
-                  ),
-                  SizedBox(
-                    width: statWidth,
-                    child: _HeroStat(
-                      label: 'Activities',
-                      value: '$activityCount',
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoutineHeroCollapsed extends StatelessWidget {
-  final String name;
-  final String start;
-  final String end;
-  final int totalMinutes;
-  final bool expanded;
-
-  const _RoutineHeroCollapsed({
-    required this.name,
-    required this.start,
-    required this.end,
-    required this.totalMinutes,
-    required this.expanded,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5E5CE6), Color(0xFFAF52DE)],
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '$start – $end',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: 20),
+          Row(
             children: [
-              Icon(
-                expanded ? Icons.expand_less : Icons.expand_more,
-                color: Colors.white70,
-                size: 18,
+              Expanded(
+                child: _HeroStat(
+                  label: 'Start',
+                  value: start,
+                  icon: Icons.play_arrow,
+                ),
               ),
-              Text(
-                '${totalMinutes} min',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HeroStat(
+                  label: 'End',
+                  value: end,
+                  icon: Icons.stop,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HeroStat(
+                  label: 'Duration',
+                  value: _durationLabel,
+                  icon: Icons.schedule,
                 ),
               ),
             ],
@@ -224,38 +134,43 @@ class _RoutineHeroCollapsed extends StatelessWidget {
 class _HeroStat extends StatelessWidget {
   final String label;
   final String value;
+  final IconData icon;
 
-  const _HeroStat({required this.label, required this.value});
+  const _HeroStat({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 10,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: Colors.white54, size: 16),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -265,6 +180,7 @@ class _RoutineActivityCard extends StatelessWidget {
   final String? description;
   final String startLabel;
   final String endLabel;
+  final String durationLabel;
   final bool? mood;
   final bool isHabit;
   final VoidCallback onDelete;
@@ -274,6 +190,7 @@ class _RoutineActivityCard extends StatelessWidget {
     required this.description,
     required this.startLabel,
     required this.endLabel,
+    required this.durationLabel,
     required this.mood,
     required this.isHabit,
     required this.onDelete,
@@ -295,45 +212,77 @@ class _RoutineActivityCard extends StatelessWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         color: background,
         border: Border.all(color: border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+          Row(
+            children: [
+              const Icon(Icons.drag_indicator, color: Colors.white54, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (description != null && description!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          description!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '$startLabel – $endLabel',
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close, color: Colors.white70, size: 18),
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.zero,
+                onPressed: onDelete,
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white70, size: 18),
-            constraints: const BoxConstraints(),
-            padding: EdgeInsets.zero,
-            onPressed: onDelete,
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.timer_outlined,
+                  color: Colors.white54, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                durationLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$startLabel • $endLabel',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ],
           ),
         ],
       ),
@@ -374,13 +323,79 @@ class _EmptyActivitiesState extends StatelessWidget {
   }
 }
 
+class _CupertinoCheckTile extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _CupertinoCheckTile({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: const Color(0xFF1C1C1E),
+          border: Border.all(
+            color: value ? const Color(0xFF0A84FF) : Colors.white12,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: value ? const Color(0xFF0A84FF) : Colors.transparent,
+                border: Border.all(
+                  color:
+                      value ? const Color(0xFF0A84FF) : Colors.white54,
+                  width: 2,
+                ),
+              ),
+              child: value
+                  ? const Icon(Icons.check, size: 16, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Spacer(),
+            Icon(
+              value ? Icons.flash_on : Icons.flash_on_outlined,
+              size: 18,
+              color: value
+                  ? const Color(0xFF0A84FF)
+                  : Colors.white38,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RoutineDetailPageState extends State<RoutineDetailPage> {
   List<Map<String, dynamic>> _activities = [];
   bool _activitiesInitialized = false;
   bool _loadingActivities = false;
   String? _pendingName;
   String? _pendingDescription;
-  bool _heroCollapsed = true;
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
   final _habitService = SupabaseRoutineHabitService();
@@ -479,6 +494,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     return total;
   }
 
+
   void _sortActivitiesByStart(List<Map<String, dynamic>> list) {
     list.sort((a, b) {
       final ta = _parseTime(a['start_time']);
@@ -525,6 +541,21 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
   bool _isWithin(TimeOfDay target, TimeOfDay start, TimeOfDay end) {
     final minutes = _timeToMinutes(target);
     return minutes >= _timeToMinutes(start) && minutes < _timeToMinutes(end);
+  }
+
+  String _activityDurationLabel(Map<String, dynamic> activity) {
+    final start = _parseTime(activity['start_time']);
+    final end = _parseTime(activity['end_time']);
+    if (start == null || end == null) return '--';
+    final minutes = _timeToMinutes(end) - _timeToMinutes(start);
+    if (minutes <= 0) return '--';
+    final hours = minutes ~/ 60;
+    final mins = minutes % 60;
+    if (hours > 0 && mins > 0) {
+      return '${hours}h ${mins}m';
+    }
+    if (hours > 0) return '${hours}h';
+    return '${mins}m';
   }
 
 
@@ -724,6 +755,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         ..add({
           'id': _uuid.v4(),
           'habitId': null,
+          'cachedHabitId': null,
           'name': title,
           'description': description,
           'minutes': minutes,
@@ -984,14 +1016,10 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  CheckboxListTile(
+                  _CupertinoCheckTile(
+                    label: 'Convert to habit',
                     value: workOn,
-                    onChanged: (v) => setSheetState(() => workOn = v ?? false),
-                    title: const Text(
-                      'Work on this habit',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (v) => setSheetState(() => workOn = v),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
@@ -1049,19 +1077,24 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         .whereType<String>()
         .toSet();
     final normalized = List<Map<String, dynamic>>.from(activities);
-    final habitsToRemove = <String>[];
     _sortActivitiesByStart(normalized);
     for (var i = 0; i < normalized.length; i++) {
-      final workOn = normalized[i]['workOn'] == true ||
-          normalized[i]['isConvertibleToHabit'] == true ||
-          normalized[i]['is_convertible_to_habit'] == true;
-      final existingHabitId = normalized[i]['habitId']?.toString();
-      if (!workOn && existingHabitId != null && existingHabitId.isNotEmpty) {
-        habitsToRemove.add(existingHabitId);
-      }
+      final map = Map<String, dynamic>.from(normalized[i]);
+      final workOn = map['workOn'] == true ||
+          map['isConvertibleToHabit'] == true ||
+          map['is_convertible_to_habit'] == true;
+      final existingHabitId = map['habitId']?.toString();
+      final cachedHabitId = map['cachedHabitId']?.toString();
+      final persistentHabitId =
+          (existingHabitId?.isNotEmpty ?? false) ? existingHabitId : cachedHabitId;
+      final routineHabitId = map['id']?.toString();
+      final ensuredId =
+          (routineHabitId != null && routineHabitId.isNotEmpty) ? routineHabitId : _uuid.v4();
       normalized[i] = {
-        ...normalized[i],
-        'habitId': workOn ? existingHabitId : null,
+        ...map,
+        'id': ensuredId,
+        'habitId': workOn ? persistentHabitId : null,
+        'cachedHabitId': persistentHabitId,
         'isConvertibleToHabit': workOn,
         'is_convertible_to_habit': workOn,
         'workOn': workOn,
@@ -1073,13 +1106,30 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     });
     final updated = routine.copyWith(activities: normalized);
     context.read<RoutineBloc>().add(UpdateRoutineEvent(updated));
-    if (habitsToRemove.isNotEmpty) {
-      await _deleteHabits(habitsToRemove);
-    }
-    await _habitService.replaceActivities(
+    final linkedHabits = await _habitService.replaceActivities(
       routineId: routine.id,
       activities: normalized,
     );
+    if (linkedHabits.isNotEmpty) {
+      var changed = false;
+      for (var i = 0; i < normalized.length; i++) {
+        final id = normalized[i]['id']?.toString();
+        final linkedId = id != null ? linkedHabits[id] : null;
+        if (linkedId != null && normalized[i]['habitId'] != linkedId) {
+          normalized[i] = {
+            ...normalized[i],
+            'habitId': linkedId,
+            'cachedHabitId': linkedId,
+          };
+          changed = true;
+        }
+      }
+      if (changed) {
+        setState(() {
+          _activities = normalized;
+        });
+      }
+    }
     // Unlink any removed habits so they become loose habits.
     final currentHabitIds = normalized
         .map((a) => a['habitId']?.toString())
@@ -1094,22 +1144,6 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
       context.read<HabitsBloc>().add(LoadHabits());
     } catch (_) {
       // HabitsBloc not available in this context; ignore.
-    }
-  }
-
-  Future<void> _deleteHabits(List<String> habitIds) async {
-    if (habitIds.isEmpty) return;
-    try {
-      await Supabase.instance.client
-          .from('habits')
-          .delete()
-          .filter(
-            'id',
-            'in',
-            '(${habitIds.map((id) => '"$id"').join(',')})',
-          );
-    } catch (_) {
-      // ignore delete errors to keep UI responsive
     }
   }
 
@@ -1139,7 +1173,12 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
     _sortActivitiesByStart(fetched);
     if (!mounted) return;
     setState(() {
-      _activities = fetched;
+      _activities = fetched
+          .map((activity) => {
+                ...activity,
+                'cachedHabitId': activity['habitId'],
+              })
+          .toList();
       _activitiesInitialized = true;
       _loadingActivities = false;
     });
@@ -1176,6 +1215,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
         final activity = _activities[index];
         final keyValue =
             activity['id'] ?? activity['habitId'] ?? activity['name'] ?? index;
+        final durationLabel = _activityDurationLabel(activity);
         return ReorderableDelayedDragStartListener(
           key: ValueKey(keyValue),
           index: index,
@@ -1188,6 +1228,7 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
               description: activity['description']?.toString(),
               startLabel: _formatTime(activity['start_time'], context),
               endLabel: _formatTime(activity['end_time'], context),
+              durationLabel: durationLabel,
               mood: activity['isGood'] as bool?,
               isHabit: activity['workOn'] == true,
               onDelete: () async {
@@ -1287,83 +1328,47 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  GestureDetector(
-                    onTap: () => setState(() {
-                      _heroCollapsed = !_heroCollapsed;
-                    }),
-                    child: AnimatedCrossFade(
-                      firstChild: _RoutineHeroCard(
-                        name: routine.name,
-                        description: routine.description,
-                        start: _earliestStart(context),
-                        end: _latestEnd(context),
-                        totalMinutes: _totalMinutes(),
-                        activityCount: _activities.length,
-                      ),
-                      secondChild: _RoutineHeroCollapsed(
-                        name: routine.name,
-                        start: _earliestStart(context),
-                        end: _latestEnd(context),
-                        totalMinutes: _totalMinutes(),
-                        expanded: !_heroCollapsed,
-                      ),
-                      crossFadeState: _heroCollapsed
-                          ? CrossFadeState.showSecond
-                          : CrossFadeState.showFirst,
-                      duration: const Duration(milliseconds: 220),
-                    ),
+                  _RoutineHeroCard(
+                    name: routine.name,
+                    start: _earliestStart(context),
+                    end: _latestEnd(context),
+                    totalMinutes: _totalMinutes(),
+                    activityCount: _activities.length,
                   ),
                   const SizedBox(height: 18),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF15161C),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: Colors.white10),
-                      ),
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'My activities',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_activities.length} total',
-                                    style: const TextStyle(
-                                      color: Colors.white60,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.add_circle_outline,
-                                  color: Colors.white70,
-                                ),
-                                onPressed: () => _addActivity(context, routine),
-                              ),
-                            ],
+                        children: const [
+                          Text(
+                            'Activities',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: _buildActivitiesList(context, routine),
+                          Text(
+                            'Hold and drag to reorder',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
-                    ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline,
+                            color: Colors.white70),
+                        onPressed: () => _addActivity(context, routine),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: _buildActivitiesList(context, routine),
                   ),
                 ],
               ),

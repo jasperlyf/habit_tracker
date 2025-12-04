@@ -23,6 +23,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
   late Future<String?> _routineNameFuture;
   late Future<Map<String, dynamic>?> _activityFuture;
   late bool _isFocused;
+  late bool _notificationsEnabled;
   late Habit _habit;
   List<RoutineModel>? _routines;
   bool _savingRoutineChange = false;
@@ -35,6 +36,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     _routineNameFuture = _loadRoutineName();
     _activityFuture = _loadRoutineActivity();
     _isFocused = _habit.isFocused;
+    _notificationsEnabled = _habit.notificationEnabled;
   }
 
   Future<String?> _loadRoutineName() async {
@@ -66,6 +68,27 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       setState(() {
         _isFocused = !_isFocused;
         _habit = _habit.copyWith(isFocused: _isFocused);
+      });
+    }
+  }
+
+  Future<void> _toggleReminder(bool enabled) async {
+    if (enabled && _habit.startTime == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Set a start time before enabling reminders.'),
+        ),
+      );
+      return;
+    }
+    context
+        .read<HabitsBloc>()
+        .add(ToggleHabitNotification(_habit, enabled));
+    if (mounted) {
+      setState(() {
+        _habit = _habit.copyWith(notificationEnabled: enabled);
+        _notificationsEnabled = enabled;
       });
     }
   }
@@ -635,109 +658,646 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final target = _habit.masteryTarget <= 0 ? 1 : _habit.masteryTarget;
     final progress =
         (_habit.completions / target).clamp(0.0, 1.0).toDouble();
-    final progressText =
-        '${((progress) * 100).toStringAsFixed(0)}% (${_habit.completions}/$target)';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F1114),
       appBar: AppBar(
-        title: Text(_habit.name),
         backgroundColor: const Color(0xFF0F1114),
-        foregroundColor: Colors.white,
         elevation: 0,
+        foregroundColor: Colors.white,
+        title: const Text('Habit Details'),
         actions: [
           IconButton(
             icon: Icon(_isFocused ? Icons.star : Icons.star_border),
+            tooltip: _isFocused ? 'Remove focus' : 'Focus habit',
             onPressed: () => _toggleFocus(context),
           ),
           IconButton(
-            icon: const Icon(Icons.edit),
+            icon: const Icon(Icons.swap_horiz),
+            tooltip: 'Manage routine',
             onPressed: _savingRoutineChange ? null : _showRoutineOptions,
           ),
           IconButton(
-            icon: const Icon(Icons.delete),
+            icon: const Icon(Icons.delete_outline),
             onPressed: () => _confirmDelete(context),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              color: const Color(0xFF1E222B),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _HabitHeroBanner(
+            habit: _habit,
+            routineFuture: _routineNameFuture,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.local_fire_department,
+                  label: 'Day streak',
+                  value: '${_habit.streak}',
+                ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Total days',
+                  value: '${_habit.completions}',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.insights,
+                  label: 'Success',
+                  value: '${(progress * 100).toStringAsFixed(0)}%',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildScheduleCard(context),
+          const SizedBox(height: 16),
+          _buildDescriptionCard(),
+          const SizedBox(height: 16),
+          _buildSettingsCard(),
+          const SizedBox(height: 16),
+          _buildDangerZone(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScheduleCard(BuildContext context) {
+    return _InfoGroupCard(
+      title: 'Schedule',
+      action: TextButton(
+        onPressed: _savingRoutineChange ? null : _showRoutineOptions,
+        child: Text(_habit.routineId == null ? 'Assign' : 'Manage'),
+      ),
+      children: [
+        if (_habit.routineId == null)
+          _ScheduleValues(
+            startLabel: _formatDateTime(_habit.startTime, context),
+            endLabel: _formatDateTime(_habit.endTime, context),
+            durationLabel:
+                _formatDurationFromDates(_habit.startTime, _habit.endTime),
+          )
+        else
+          FutureBuilder<Map<String, dynamic>?>(
+            future: _activityFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Loading routine timing…',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                );
+              }
+              final activity = snapshot.data;
+              final startIso = activity?['start_time']?.toString();
+              final endIso = activity?['end_time']?.toString();
+              return _ScheduleValues(
+                startLabel: _formatTime(startIso, context),
+                endLabel: _formatTime(endIso, context),
+                durationLabel: _formatDuration(startIso, endIso),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDescriptionCard() {
+    final description = (_habit.response.isEmpty ? _habit.reward : _habit.response) ??
+        'Describe what this habit means to you.';
+    return _InfoGroupCard(
+      title: 'Description',
+      children: [
+        Text(description, style: const TextStyle(color: Colors.white70)),
+        const SizedBox(height: 12),
+        _InfoRow(label: 'Cue', value: _habit.cue),
+        _InfoRow(label: 'Craving', value: _habit.craving),
+        _InfoRow(label: 'Response', value: _habit.response),
+        _InfoRow(label: 'Reward', value: _habit.reward),
+      ],
+    );
+  }
+
+  Widget _buildSettingsCard() {
+    return _SettingsPanel(
+      notificationsEnabled: _notificationsEnabled,
+      onToggleReminders: _toggleReminder,
+      focusEnabled: _isFocused,
+      onToggleFocus: () => _toggleFocus(context),
+    );
+  }
+
+  Widget _buildDangerZone(BuildContext context) {
+    return _DangerZoneCard(onDelete: () => _confirmDelete(context));
+  }
+
+}
+
+class _HabitHeroCard extends StatelessWidget {
+  final String name;
+  final String? cue;
+  final String progressText;
+  final String start;
+  final String end;
+  final String duration;
+  final double completionPercent;
+  final String? mood;
+
+  const _HabitHeroCard({
+    required this.name,
+    required this.cue,
+    required this.progressText,
+    required this.start,
+    required this.end,
+    required this.duration,
+    required this.completionPercent,
+    required this.mood,
+  });
+
+  List<Color> _colorsForMood() {
+    switch (mood?.toLowerCase()) {
+      case 'good':
+        return const [Color(0xFF2E8644), Color(0xFF1B4725)];
+      case 'bad':
+        return const [Color(0xFF781F2A), Color(0xFF3F0F14)];
+      default:
+        return const [Color(0xFF5E5CE6), Color(0xFFAF52DE)];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colorsForMood();
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.last.withOpacity(0.25),
+            blurRadius: 20,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Progress',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white70,
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 12,
-                        backgroundColor: Colors.white12,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Color(0xFF4CAF50),
+                    if ((cue ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          cue!,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      progressText,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 12),
-                    _row('Name', _habit.name),
-                    _row('Cue', _habit.cue),
-                    _row('Craving', _habit.craving),
-                    _row('Response', _habit.response),
-                    _row('Reward', _habit.reward),
-                    _row(
-                      'Mood',
-                      _habit.mood == null
-                          ? 'Neutral'
-                          : _habit.mood![0].toUpperCase() +
-                              _habit.mood!.substring(1),
-                    ),
-                    if (_habit.routineId == null)
-                      _habitTimingSection(context),
-                    _routineRow(),
-                    _routineTimingSection(context),
-                    _row(
-                      'Progress',
-                      '${_habit.completions}/${_habit.masteryTarget}',
-                    ),
-                    _row(
-                      'Focused',
-                      _isFocused ? 'Yes' : 'No',
-                    ),
-                    _row(
-                      'Created',
-                      _habit.createdAt.toLocal().toString(),
-                    ),
-                    _row(
-                      'Updated',
-                      _habit.updatedAt.toLocal().toString(),
-                    ),
                   ],
                 ),
               ),
+              Icon(
+                Icons.check_circle,
+                color: Colors.white.withOpacity(0.6),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _StatChip(label: 'Start', value: start),
+              _StatChip(label: 'End', value: end),
+              _StatChip(label: 'Duration', value: duration),
+              _StatChip(label: 'Progress', value: progressText),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: completionPercent,
+              minHeight: 10,
+              backgroundColor: Colors.white24,
+              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _StatChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: Colors.white.withOpacity(0.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value.isEmpty ? '—' : value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HabitHeroBanner extends StatelessWidget {
+  final Habit habit;
+  final Future<String?> routineFuture;
+
+  const _HabitHeroBanner({
+    required this.habit,
+    required this.routineFuture,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final baseLabel = habit.startTime != null
+        ? 'Daily at ${TimeOfDay.fromDateTime(habit.startTime!.toLocal()).format(context)}'
+        : 'Flexible schedule';
+    return FutureBuilder<String?>(
+      future: routineFuture,
+      builder: (context, snapshot) {
+        final routineLabel =
+            habit.isLooseHabit ? 'Loose habit' : (snapshot.data ?? 'Routine habit');
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2F3145), Color(0xFF12131D)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: Colors.white12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.4),
+                blurRadius: 24,
+                offset: const Offset(0, 18),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(routineLabel, style: const TextStyle(color: Colors.white54)),
+              const SizedBox(height: 8),
+              Text(
+                habit.name,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(baseLabel, style: const TextStyle(color: Colors.white70)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _StatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        color: const Color(0xFF1A1C23),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white60, size: 18),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(color: Colors.white54)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleValues extends StatelessWidget {
+  final String startLabel;
+  final String endLabel;
+  final String durationLabel;
+
+  const _ScheduleValues({
+    required this.startLabel,
+    required this.endLabel,
+    required this.durationLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _ScheduleChip(label: 'Start', value: startLabel)),
+        const SizedBox(width: 12),
+        Expanded(child: _ScheduleChip(label: 'End', value: endLabel)),
+        const SizedBox(width: 12),
+        Expanded(child: _ScheduleChip(label: 'Duration', value: durationLabel)),
+      ],
+    );
+  }
+}
+
+class _ScheduleChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ScheduleChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF20222B),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoGroupCard extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  final Widget? action;
+
+  const _InfoGroupCard({
+    required this.title,
+    required this.children,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFF181B22),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              if (action != null) action!,
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String? value;
+
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final display = (value ?? '').isEmpty ? '—' : value!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              display,
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsPanel extends StatelessWidget {
+  final bool notificationsEnabled;
+  final ValueChanged<bool> onToggleReminders;
+  final bool focusEnabled;
+  final VoidCallback onToggleFocus;
+
+  const _SettingsPanel({
+    required this.notificationsEnabled,
+    required this.onToggleReminders,
+    required this.focusEnabled,
+    required this.onToggleFocus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _InfoGroupCard(
+      title: 'Settings',
+      children: [
+        SwitchListTile.adaptive(
+          activeColor: Colors.white,
+          contentPadding: EdgeInsets.zero,
+          title: const Text(
+            'Reminders',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+          subtitle: const Text(
+            'Get notified when it’s time for this habit.',
+            style: TextStyle(color: Colors.white60),
+          ),
+          value: notificationsEnabled,
+          onChanged: onToggleReminders,
         ),
+        const Divider(color: Colors.white12, height: 24),
+        SwitchListTile.adaptive(
+          activeColor: Colors.white,
+          contentPadding: EdgeInsets.zero,
+          title: const Text(
+            'Mark as focused',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+          subtitle: const Text(
+            'Keep this habit highlighted on Home.',
+            style: TextStyle(color: Colors.white60),
+          ),
+          value: focusEnabled,
+          onChanged: (_) => onToggleFocus(),
+        ),
+      ],
+    );
+  }
+}
+
+class _DangerZoneCard extends StatelessWidget {
+  final VoidCallback onDelete;
+
+  const _DangerZoneCard({required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFF2B1418),
+        border: Border.all(color: const Color(0xFFFF453A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Danger zone',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Deleting this habit removes its history permanently.',
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF453A),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete habit'),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -14,6 +14,7 @@ class Habit {
   final bool isFocused;
   final bool isLoose;
   final String? mood;
+  final bool notificationEnabled;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -33,6 +34,7 @@ class Habit {
     this.isFocused = false,
     this.isLoose = false,
     this.mood,
+    this.notificationEnabled = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -56,6 +58,7 @@ class Habit {
       isFocused: map['is_focused'] ?? false,
       isLoose: map['is_loose'] ?? false,
       mood: map['mood']?.toString(),
+      notificationEnabled: map['notification_enabled'] ?? false,
       createdAt: DateTime.parse(map['created_at']),
       updatedAt: DateTime.parse(map['updated_at']),
     );
@@ -78,6 +81,7 @@ class Habit {
       'is_focused': isFocused,
       'is_loose': isLoose,
       'mood': mood,
+      'notification_enabled': notificationEnabled,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
