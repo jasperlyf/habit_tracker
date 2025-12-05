@@ -15,6 +15,7 @@ import 'package:habit_tracker/features/home/domain/entities/habit.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/data/supabase_routine_habit_service.dart';
 import 'package:habit_tracker/features/progress/data/daily_progress_service.dart';
+import 'package:habit_tracker/core/theme/app_theme.dart';
 import 'create_habit_page.dart';
 import 'package:habit_tracker/features/routines/presentation/views/create_routine_page.dart';
 import 'habit_detail_page.dart';
@@ -56,8 +57,7 @@ class _HomePageState extends State<HomePage> {
     final schedules = <_RoutineSchedule>[];
     final reference = DateTime.now();
     for (final r in routines) {
-      final activities =
-          await _routineHabitService.fetchActivities(r.id);
+      final activities = await _routineHabitService.fetchActivities(r.id);
       final routineWithActivities = r.copyWith(
         activities: activities
             .map((a) => Map<String, dynamic>.from(a))
@@ -73,10 +73,7 @@ class _HomePageState extends State<HomePage> {
         }
       }
       schedules.add(
-        _RoutineSchedule(
-          routine: routineWithActivities,
-          start: nextStart,
-        ),
+        _RoutineSchedule(routine: routineWithActivities, start: nextStart),
       );
     }
     schedules.sort((a, b) {
@@ -157,8 +154,9 @@ class _HomePageState extends State<HomePage> {
           }
 
           final bool isLoading = state is HabitsLoading;
-          final List<Habit> habits =
-              state is HabitsLoaded ? state.habits : const [];
+          final List<Habit> habits = state is HabitsLoaded
+              ? state.habits
+              : const [];
           _UpcomingActivity? upcoming;
           if (state is HabitsLoaded) {
             _ensureDailyProgress(habits);
@@ -243,31 +241,83 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showCreateOptions() async {
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1E222B),
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.check, color: Colors.white),
-              title: const Text(
-                'Create habit',
-                style: TextStyle(color: Colors.white),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
               ),
-              onTap: () => Navigator.of(ctx).pop('habit'),
+              border: Border.all(color: Colors.white12),
+              boxShadow: AppTheme.cardShadow,
             ),
-            ListTile(
-              leading: const Icon(Icons.repeat, color: Colors.white),
-              title: const Text(
-                'Create routine',
-                style: TextStyle(color: Colors.white),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Create',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Pick what you would like to add to your day.',
+                    style: TextStyle(color: Colors.white60, fontSize: 13),
+                  ),
+                  const SizedBox(height: 18),
+                  _CreateOptionTile(
+                    icon: Icons.check_circle,
+                    label: 'Create habit',
+                    subtitle: 'Track a single action with reminders.',
+                    color: const Color(0xFF30D158),
+                    onTap: () => Navigator.of(ctx).pop('habit'),
+                  ),
+                  const SizedBox(height: 12),
+                  _CreateOptionTile(
+                    icon: Icons.repeat_rounded,
+                    label: 'Create routine',
+                    subtitle: 'Plan a flow of activities for your day.',
+                    color: const Color(0xFF0A84FF),
+                    onTap: () => Navigator.of(ctx).pop('routine'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Center(
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              onTap: () => Navigator.of(ctx).pop('routine'),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -310,10 +360,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           _HeaderBar(onProfileTap: () => context.go('/profile')),
           const SizedBox(height: 12),
-          _TodayCard(
-            habits: habits,
-            upcoming: upcoming,
-          ),
+          _TodayCard(habits: habits, upcoming: upcoming),
           const SizedBox(height: 12),
           _SectionSwitcher(
             current: _section,
@@ -350,32 +397,25 @@ class _HomePageState extends State<HomePage> {
                   context.read<HabitsBloc>().add(MarkComplete(habit.id)),
             ),
           ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'My Routines',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+            _sectionHeader(
+              context,
+              title: 'My Routines',
+              trailing: TextButton(
+                onPressed: () {
+                  final routines = _routineSchedules
+                      .map((e) => e.routine)
+                      .toList();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RoutineTimelinePage(routines: routines),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'Full day schedule',
+                  style: TextStyle(color: Colors.white70),
                 ),
-                TextButton(
-                  onPressed: () {
-                    final routines =
-                        _routineSchedules.map((e) => e.routine).toList();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => RoutineTimelinePage(routines: routines),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Full day schedule',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ),
-              ],
+              ),
             ),
             const SizedBox(height: 12),
             _RoutineList(
@@ -537,10 +577,7 @@ class _TodayCard extends StatelessWidget {
   final List<Habit> habits;
   final _UpcomingActivity? upcoming;
 
-  const _TodayCard({
-    required this.habits,
-    required this.upcoming,
-  });
+  const _TodayCard({required this.habits, required this.upcoming});
 
   @override
   Widget build(BuildContext context) {
@@ -550,8 +587,9 @@ class _TodayCard extends StatelessWidget {
     final title = current?.title ?? 'All clear';
     final window = current?.window ?? 'No upcoming activity';
     final status = current?.ongoing == true ? 'Happening now' : 'Up next';
-    final progressRatio =
-        totalHabits == 0 ? 0.0 : (completedToday / totalHabits);
+    final progressRatio = totalHabits == 0
+        ? 0.0
+        : (completedToday / totalHabits);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -783,18 +821,12 @@ class _HabitListTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: AppTheme.cardPadding,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppTheme.cardRadius,
           color: style.background,
           border: Border.all(color: style.border),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black54,
-              blurRadius: 18,
-              offset: Offset(0, 10),
-            ),
-          ],
+          boxShadow: AppTheme.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -808,10 +840,8 @@ class _HabitListTile extends StatelessWidget {
                     children: [
                       Text(
                         habit.name,
-                        style: TextStyle(
+                        style: AppTheme.cardTitle.copyWith(
                           color: style.primaryText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
                         ),
                       ),
                       if (schedule.isNotEmpty)
@@ -819,36 +849,73 @@ class _HabitListTile extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             schedule,
-                            style: TextStyle(
+                            style: AppTheme.cardSubtitle.copyWith(
                               color: style.secondaryText,
-                              fontSize: 12,
                             ),
                           ),
                         ),
                     ],
                   ),
                 ),
+                if (habit.notificationEnabled) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: Colors.green.withOpacity(0.12),
+                      border: Border.all(
+                        color: Colors.greenAccent.withOpacity(0.6),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.notifications_active,
+                      color: Colors.greenAccent,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 GestureDetector(
                   onTap: onToggle,
                   child: Container(
-                    width: 34,
-                    height: 34,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white10,
+                      color: habit.completedToday
+                          ? style.accent.withOpacity(0.2)
+                          : Colors.white10,
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: style.accent.withOpacity(
-                          habit.completedToday ? 1 : 0.5,
+                          habit.completedToday ? 1 : 0.4,
                         ),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      habit.completedToday
-                          ? Icons.check
-                          : Icons.circle_outlined,
-                      color: style.accent,
-                      size: 18,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          habit.completedToday
+                              ? Icons.check_circle
+                              : Icons.circle_outlined,
+                          color: style.accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          habit.completedToday ? 'Checked' : 'Check in',
+                          style: TextStyle(
+                            color: style.accent,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -874,19 +941,13 @@ class _HabitListTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${habit.streak} day streak',
-                  style: TextStyle(
-                    color: style.primaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  habit.streak <= 0 ? 'New habit' : '${habit.streak} day streak',
+                  style: AppTheme.cardMeta.copyWith(color: style.primaryText),
                 ),
                 const Spacer(),
                 Text(
                   '$percent%',
-                  style: TextStyle(
-                    color: style.secondaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTheme.cardMeta.copyWith(color: style.secondaryText),
                 ),
               ],
             ),
@@ -1168,28 +1229,30 @@ class _UpcomingActivity {
 Widget _sectionHeader(
   BuildContext context, {
   required String title,
-  required VoidCallback onViewAll,
+  VoidCallback? onViewAll,
+  Widget? trailing,
 }) {
   final titleStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
     color: Colors.white,
     fontWeight: FontWeight.w700,
   );
   final actionStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Colors.white70,
-        fontWeight: FontWeight.w600,
-      );
+    color: Colors.white70,
+    fontWeight: FontWeight.w600,
+  );
   return Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Text(title, style: titleStyle),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onViewAll,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-          child: Text('View all', style: actionStyle),
-        ),
-      ),
+      trailing ??
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onViewAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+              child: Text('View all', style: actionStyle),
+            ),
+          ),
     ],
   );
 }
@@ -1309,27 +1372,19 @@ class _RoutineTile extends StatelessWidget {
     final scheduleLabel = nextStart != null
         ? '${TimeOfDay.fromDateTime(nextStart!).format(context)} · ${metrics.endLabel}'
         : metrics.windowLabel;
-    final displayName =
-        routine.name.trim().isEmpty ? 'Routine' : routine.name.trim();
+    final displayName = routine.name.trim().isEmpty
+        ? 'Routine'
+        : routine.name.trim();
+    final durationLabel = metrics.durationLabel;
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: AppTheme.cardPadding,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1F202A), Color(0xFF14161F)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          borderRadius: AppTheme.cardRadius,
+          color: const Color(0xFF1B1D26),
           border: Border.all(color: Colors.white12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.6),
-              blurRadius: 22,
-              offset: const Offset(0, 12),
-            ),
-          ],
+          boxShadow: AppTheme.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1359,22 +1414,9 @@ class _RoutineTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        displayName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      Text(displayName, style: AppTheme.cardTitle),
                       const SizedBox(height: 2),
-                      Text(
-                        scheduleLabel,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
+                      Text(scheduleLabel, style: AppTheme.cardSubtitle),
                     ],
                   ),
                 ),
@@ -1386,19 +1428,11 @@ class _RoutineTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    routine.description?.isNotEmpty == true
-                        ? routine.description!
-                        : 'Total activities: ${metrics.activityCount}',
-                    style: const TextStyle(color: Colors.white60),
+                    'Total activities: ${metrics.activityCount}',
+                    style: AppTheme.cardSubtitle,
                   ),
                 ),
-                Text(
-                  metrics.durationLabel,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(durationLabel, style: AppTheme.cardMeta),
               ],
             ),
           ],
@@ -1546,3 +1580,59 @@ class _RoutineSchedule {
 }
 
 enum _HomeSection { habits, routines }
+
+class _CreateOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _CreateOptionTile({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: AppTheme.cardRadius,
+          color: AppTheme.background,
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: color),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppTheme.cardTitle),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: AppTheme.cardSubtitle),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

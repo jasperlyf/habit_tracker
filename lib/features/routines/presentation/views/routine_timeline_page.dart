@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:habit_tracker/features/routines/data/models/routine_model.dart';
 import 'package:habit_tracker/features/routines/presentation/views/routine_detail_page.dart';
 import '../bloc/routine_bloc.dart';
+import 'package:habit_tracker/core/theme/app_theme.dart';
 
 class RoutineTimelinePage extends StatefulWidget {
   final List<RoutineModel> routines;
@@ -36,13 +37,16 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
       for (final activity in activities) {
         final start = _parseTime(activity['start_time']) ?? defaultStart;
         final end =
-            _parseTime(activity['end_time']) ?? start.add(const Duration(minutes: 30));
+            _parseTime(activity['end_time']) ??
+            start.add(const Duration(minutes: 30));
         loaded.add(
           _RoutineActivity(
             routineId: routine.id,
             routineName: routine.name,
             activityName:
-                activity['name']?.toString() ?? activity['title']?.toString() ?? 'Activity',
+                activity['name']?.toString() ??
+                activity['title']?.toString() ??
+                'Activity',
             start: start,
             end: end,
           ),
@@ -72,8 +76,11 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
     if (_activities.isEmpty) return [];
     final now = DateTime.now();
     if (view == 2) {
-      final startOfWeek =
-          DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+      final startOfWeek = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(Duration(days: now.weekday - 1));
       final results = <_TimelineEntry>[];
       for (var day = 0; day < 7; day++) {
         final dayStart = startOfWeek.add(Duration(days: day));
@@ -111,7 +118,9 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
           routineName: act.routineName,
           activityName: act.activityName,
           start: start,
-          end: end.isAfter(start) ? end : start.add(const Duration(minutes: 15)),
+          end: end.isAfter(start)
+              ? end
+              : start.add(const Duration(minutes: 15)),
         ),
       );
     }
@@ -129,67 +138,80 @@ class _RoutineTimelinePageState extends State<RoutineTimelinePage> {
         title: const Text('Full Day Schedule'),
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            )
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
           : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: CupertinoSegmentedControl<int>(
-                  padding: const EdgeInsets.all(4),
-                  groupValue: _viewIndex,
-                  children: const {
-                    0: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text('Today'),
-                    ),
-                    1: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text('Tomorrow'),
-                    ),
-                    2: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text('Week'),
-                    ),
-                  },
-                  onValueChanged: (value) {
-                    setState(() {
-                      _viewIndex = value;
-                      _entries = _buildEntriesForView(value);
-                    });
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Legend',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: CupertinoSegmentedControl<int>(
+                    padding: const EdgeInsets.all(4),
+                    groupValue: _viewIndex,
+                    children: const {
+                      0: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Text('Today'),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    _RoutineLegend(routines: widget.routines),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: _viewIndex == 2
-                    ? _WeekView(entries: _entries)
-                    : _DayTimeline(
-                        entries: _entries,
-                        showCurrentTime: _viewIndex == 0,
+                      1: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Text('Tomorrow'),
                       ),
-              ),
-            ],
-          ),
+                      2: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Text('Week'),
+                      ),
+                    },
+                    onValueChanged: (value) {
+                      setState(() {
+                        _viewIndex = value;
+                        _entries = _buildEntriesForView(value);
+                      });
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Legend',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _RoutineLegend(routines: widget.routines),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: _viewIndex == 2
+                      ? _WeekView(entries: _entries)
+                      : _DayTimeline(
+                          entries: _entries,
+                          showCurrentTime: _viewIndex == 0,
+                        ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -315,8 +337,8 @@ class _DayTimeline extends StatelessWidget {
     final formatted = hour == 0
         ? 12
         : hour > 12
-            ? hour - 12
-            : hour;
+        ? hour - 12
+        : hour;
     return '${formatted.toString().padLeft(2, '0')}:00 $period';
   }
 }
@@ -330,7 +352,11 @@ class _WeekView extends StatelessWidget {
   Widget build(BuildContext context) {
     final grouped = <DateTime, List<_TimelineEntry>>{};
     for (final entry in entries) {
-      final day = DateTime(entry.start.year, entry.start.month, entry.start.day);
+      final day = DateTime(
+        entry.start.year,
+        entry.start.month,
+        entry.start.day,
+      );
       grouped.putIfAbsent(day, () => []).add(entry);
     }
     final keys = grouped.keys.toList()..sort();
@@ -403,35 +429,24 @@ class _TimelineCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(18),
+        padding: AppTheme.cardPadding,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1F202A), Color(0xFF14161F)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: Colors.white10),
+          borderRadius: AppTheme.cardRadius,
+          color: const Color(0xFF1B1D26),
+          border: Border.all(color: Colors.white12),
+          boxShadow: AppTheme.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              entry.activityName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            Text(entry.activityName, style: AppTheme.cardTitle),
             const SizedBox(height: 6),
             Text(
-              '$duration min',
-              style: const TextStyle(
-                color: Colors.white60,
-                fontSize: 13,
-              ),
+              '${TimeOfDay.fromDateTime(entry.start).format(context)} – ${TimeOfDay.fromDateTime(entry.end).format(context)}',
+              style: AppTheme.cardSubtitle,
             ),
+            const SizedBox(height: 6),
+            Text('$duration min', style: AppTheme.cardMeta),
           ],
         ),
       ),
@@ -447,12 +462,7 @@ class _RoutineLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chips = routines
-        .map(
-          (r) => _LegendChip(
-            label: r.name,
-            color: _colorForRoutine(r.id),
-          ),
-        )
+        .map((r) => _LegendChip(label: r.name, color: _colorForRoutine(r.id)))
         .toList();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:habit_tracker/core/theme/app_theme.dart';
+import 'package:habit_tracker/core/theme/app_theme.dart';
 import '../../data/models/routine_model.dart';
 import '../bloc/routine_bloc.dart';
 import '../bloc/routine_event.dart';
@@ -24,13 +26,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
 
   String _timeToIso(TimeOfDay t) {
     final now = DateTime.now();
-    final dt = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      t.hour,
-      t.minute,
-    );
+    final dt = DateTime(now.year, now.month, now.day, t.hour, t.minute);
     return dt.toUtc().toIso8601String();
   }
 
@@ -112,86 +108,189 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1114),
+      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Create Routine')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: 'Routine name'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Name required' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Description (optional)',
-                ),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Activities',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _activityCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Activity name',
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _RoutineCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Routine name', style: AppTheme.cardSubtitle),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'e.g. Morning routine',
+                          border: InputBorder.none,
+                        ),
+                        style: AppTheme.cardTitle,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name required'
+                            : null,
                       ),
-                      onSubmitted: (_) => _addActivity(),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _addActivity,
-                    child: const Icon(Icons.add),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_activities.isEmpty)
-                const Text(
-                  'Add at least one activity to your routine.',
-                  style: TextStyle(color: Colors.white70),
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _activities.asMap().entries.map((entry) {
-                    final i = entry.key;
-                    final text = entry.value;
-                    return Chip(
-                      label: Text(text),
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted: () {
-                        setState(() => _activities.removeAt(i));
-                      },
-                      backgroundColor: Colors.white10,
-                      labelStyle: const TextStyle(color: Colors.white),
-                    );
-                  }).toList(),
                 ),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _submit, child: const Text('Create')),
-            ],
+                const SizedBox(height: 12),
+                _RoutineCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Description', style: AppTheme.cardSubtitle),
+                      TextFormField(
+                        controller: _descCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'Optional description',
+                          border: InputBorder.none,
+                        ),
+                        maxLines: 3,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _RoutineCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('Activities', style: AppTheme.cardTitle),
+                          const Spacer(),
+                          Text(
+                            '${_activities.length} added',
+                            style: AppTheme.cardSubtitle,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_activities.isEmpty)
+                        const Text(
+                          'Add at least one activity to your routine.',
+                          style: AppTheme.cardSubtitle,
+                        )
+                      else
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          onReorder: (oldIndex, newIndex) {
+                            setState(() {
+                              if (newIndex > oldIndex) newIndex -= 1;
+                              final item = _activities.removeAt(oldIndex);
+                              _activities.insert(newIndex, item);
+                            });
+                          },
+                          children: _activities
+                              .asMap()
+                              .entries
+                              .map(
+                                (entry) => Container(
+                                  key: ValueKey(entry.value),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: AppTheme.background,
+                                    border: Border.all(color: Colors.white12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.drag_indicator,
+                                        color: Colors.white54,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          entry.value,
+                                          style: AppTheme.cardTitle,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.close,
+                                          color: Colors.white54,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _activities.removeAt(entry.key),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _activityCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'Activity name',
+                          border: InputBorder.none,
+                        ),
+                        onSubmitted: (_) => _addActivity(),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: OutlinedButton.icon(
+                          onPressed: _addActivity,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add activity'),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Activities will be completed in order. Drag to reorder.',
+                        style: AppTheme.cardSubtitle,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'You can fill in full activity details after creating the routine.',
+                        style: AppTheme.cardSubtitle,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: const Text('Create Routine'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RoutineCard extends StatelessWidget {
+  final Widget child;
+  const _RoutineCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: AppTheme.cardPadding,
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: AppTheme.cardRadius,
+        border: Border.all(color: Colors.white12),
+      ),
+      child: child,
     );
   }
 }

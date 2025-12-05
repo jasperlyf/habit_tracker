@@ -3,7 +3,7 @@ import 'package:uuid/uuid.dart';
 
 class SupabaseRoutineHabitService {
   SupabaseRoutineHabitService({SupabaseClient? client})
-      : _client = client ?? _tryGetClient();
+    : _client = client ?? _tryGetClient();
 
   final SupabaseClient? _client;
   final _uuid = const Uuid();
@@ -48,6 +48,7 @@ class SupabaseRoutineHabitService {
     final client = _client;
     if (client == null) return {};
     final user = client.auth.currentUser;
+    if (user == null) return {};
 
     // Normalize payload for Supabase columns. Caller must supply a valid
     // habitId (FK) for each activity if the backend enforces it. If the
@@ -59,7 +60,8 @@ class SupabaseRoutineHabitService {
     for (final raw in activities) {
       final id = raw['id']?.toString();
       final routineHabitId = (id != null && id.length == 36) ? id : _uuid.v4();
-      final isConvertible = (raw['isConvertibleToHabit'] ??
+      final isConvertible =
+          (raw['isConvertibleToHabit'] ??
               raw['is_convertible_to_habit'] ??
               raw['workOn']) ==
           true;
@@ -102,9 +104,17 @@ class SupabaseRoutineHabitService {
       }
     }
 
-    await client.from('routine_habits').delete().eq('routine_id', routineId);
+    await client
+        .from('routine_habits')
+        .delete()
+        .eq('routine_id', routineId)
+        .eq('user_id', user.id);
     if (payload.isNotEmpty) {
-      await client.from('routine_habits').insert(payload);
+      await client
+          .from('routine_habits')
+          .insert(
+            payload.map((entry) => {...entry, 'user_id': user.id}).toList(),
+          );
     }
     for (final update in moodUpdates) {
       final habitId = update['id'];
@@ -143,27 +153,27 @@ class SupabaseRoutineHabitService {
     final title = (activity['name'] ?? activity['title'] ?? 'Activity')
         .toString()
         .trim();
-      final res = await client
-          .from('habits')
-          .insert({
-            'id': newHabitId,
-            'user_id': userId,
+    final res = await client
+        .from('habits')
+        .insert({
+          'id': newHabitId,
+          'user_id': userId,
           'title': title.isEmpty ? 'Activity' : title,
           'description': activity['description'],
           'cue': activity['start_time'],
           'craving': null,
           'response': activity['description'],
           'reward': null,
-            'routine_id': routineId,
-            'routine_habit_id': routineHabitId,
-            'is_focused': false,
-            'is_loose': false,
-            'start_time': activity['start_time'],
-            'end_time': activity['end_time'],
-            'mood': _moodFromFlag(activity['isGood']),
-            'created_at': now,
-            'updated_at': now,
-          })
+          'routine_id': routineId,
+          'routine_habit_id': routineHabitId,
+          'is_focused': false,
+          'is_loose': false,
+          'start_time': activity['start_time'],
+          'end_time': activity['end_time'],
+          'mood': _moodFromFlag(activity['isGood']),
+          'created_at': now,
+          'updated_at': now,
+        })
         .select('id')
         .maybeSingle();
     final id = res?['id']?.toString() ?? newHabitId;
@@ -193,14 +203,19 @@ class SupabaseRoutineHabitService {
   }
 
   Future<Map<String, dynamic>?> fetchHabitActivity(
-      String routineId, String habitId) async {
+    String routineId,
+    String habitId,
+  ) async {
     final client = _client;
     if (client == null) return null;
+    final user = client.auth.currentUser;
+    if (user == null) return null;
     final res = await client
         .from('routine_habits')
         .select()
         .eq('routine_id', routineId)
         .eq('habit_id', habitId)
+        .eq('user_id', user.id)
         .maybeSingle();
     if (res == null) return null;
     final map = Map<String, dynamic>.from(res as Map);
@@ -227,8 +242,12 @@ class SupabaseRoutineHabitService {
     if (client == null) {
       throw StateError('Supabase client unavailable');
     }
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw StateError('User must be authenticated to attach habit.');
+    }
     final id = _uuid.v4();
-    final position = await _nextPosition(routineId);
+    final position = await _nextPosition(routineId, user.id);
     await client.from('routine_habits').insert({
       'id': id,
       'routine_id': routineId,
@@ -240,22 +259,25 @@ class SupabaseRoutineHabitService {
       'is_good_activity': null,
       'is_convertible_to_habit': true,
       'position': position,
+      'user_id': user.id,
     });
     return id;
   }
 
-  Future<void> removeHabitFromRoutine(
-      String routineId, String habitId) async {
+  Future<void> removeHabitFromRoutine(String routineId, String habitId) async {
     final client = _client;
     if (client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
     await client
         .from('routine_habits')
         .delete()
         .eq('routine_id', routineId)
-        .eq('habit_id', habitId);
+        .eq('habit_id', habitId)
+        .eq('user_id', user.id);
   }
 
-  Future<int> _nextPosition(String routineId) async {
+  Future<int> _nextPosition(String routineId, String userId) async {
     final client = _client;
     if (client == null) return 1;
     try {
@@ -263,6 +285,7 @@ class SupabaseRoutineHabitService {
           .from('routine_habits')
           .select('position')
           .eq('routine_id', routineId)
+          .eq('user_id', userId)
           .order('position', ascending: false)
           .limit(1)
           .maybeSingle();
@@ -273,8 +296,9 @@ class SupabaseRoutineHabitService {
     }
   }
 }
-  String? _moodFromFlag(dynamic raw) {
-    if (raw == null) return 'neutral';
-    if (raw == true) return 'good';
-    return 'bad';
-  }
+
+String? _moodFromFlag(dynamic raw) {
+  if (raw == null) return 'neutral';
+  if (raw == true) return 'good';
+  return 'bad';
+}

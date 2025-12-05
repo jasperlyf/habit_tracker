@@ -22,7 +22,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
   final _routineHabitService = SupabaseRoutineHabitService();
   late Future<String?> _routineNameFuture;
   late Future<Map<String, dynamic>?> _activityFuture;
-  late bool _isFocused;
   late bool _notificationsEnabled;
   late Habit _habit;
   List<RoutineModel>? _routines;
@@ -35,7 +34,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     _habit = widget.habit;
     _routineNameFuture = _loadRoutineName();
     _activityFuture = _loadRoutineActivity();
-    _isFocused = _habit.isFocused;
     _notificationsEnabled = _habit.notificationEnabled;
   }
 
@@ -60,16 +58,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       _currentActivity = res;
     });
     return res;
-  }
-
-  Future<void> _toggleFocus(BuildContext context) async {
-    context.read<HabitsBloc>().add(ToggleFocus(_habit.id));
-    if (mounted) {
-      setState(() {
-        _isFocused = !_isFocused;
-        _habit = _habit.copyWith(isFocused: _isFocused);
-      });
-    }
   }
 
   Future<void> _toggleReminder(bool enabled) async {
@@ -668,11 +656,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         title: const Text('Habit Details'),
         actions: [
           IconButton(
-            icon: Icon(_isFocused ? Icons.star : Icons.star_border),
-            tooltip: _isFocused ? 'Remove focus' : 'Focus habit',
-            onPressed: () => _toggleFocus(context),
-          ),
-          IconButton(
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'Manage routine',
             onPressed: _savingRoutineChange ? null : _showRoutineOptions,
@@ -793,8 +776,6 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     return _SettingsPanel(
       notificationsEnabled: _notificationsEnabled,
       onToggleReminders: _toggleReminder,
-      focusEnabled: _isFocused,
-      onToggleFocus: () => _toggleFocus(context),
     );
   }
 
@@ -1202,14 +1183,10 @@ class _InfoRow extends StatelessWidget {
 class _SettingsPanel extends StatelessWidget {
   final bool notificationsEnabled;
   final ValueChanged<bool> onToggleReminders;
-  final bool focusEnabled;
-  final VoidCallback onToggleFocus;
 
   const _SettingsPanel({
     required this.notificationsEnabled,
     required this.onToggleReminders,
-    required this.focusEnabled,
-    required this.onToggleFocus,
   });
 
   @override
@@ -1230,21 +1207,6 @@ class _SettingsPanel extends StatelessWidget {
           ),
           value: notificationsEnabled,
           onChanged: onToggleReminders,
-        ),
-        const Divider(color: Colors.white12, height: 24),
-        SwitchListTile.adaptive(
-          activeColor: Colors.white,
-          contentPadding: EdgeInsets.zero,
-          title: const Text(
-            'Mark as focused',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-          ),
-          subtitle: const Text(
-            'Keep this habit highlighted on Home.',
-            style: TextStyle(color: Colors.white60),
-          ),
-          value: focusEnabled,
-          onChanged: (_) => onToggleFocus(),
         ),
       ],
     );

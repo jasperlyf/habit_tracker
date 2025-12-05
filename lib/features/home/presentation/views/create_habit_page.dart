@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:habit_tracker/core/theme/app_theme.dart';
 import 'package:habit_tracker/features/home/domain/entities/habit.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_event.dart';
 import 'package:habit_tracker/features/home/presentation/bloc/habits_bloc.dart';
@@ -20,7 +21,6 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
   final _responseCtrl = TextEditingController();
   core.Frequency _frequency = core.Frequency.daily;
   bool _isFocused = false;
-  bool _isLoose = true;
   int _masteryTarget = 21;
   bool _loadingProfile = false;
   TimeOfDay _startTime = const TimeOfDay(hour: 12, minute: 0);
@@ -76,7 +76,7 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
       frequency: _frequency,
       completions: 0,
       isFocused: _isFocused,
-      isLooseHabit: _isLoose,
+      isLooseHabit: true,
       masteryTarget: _masteryTarget,
       startTime: _timeOfDayToDateTime(_startTime),
       endTime: _timeOfDayToDateTime(_endTime),
@@ -91,133 +91,172 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Create Habit')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Name required' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _responseCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Behavior / Response (optional)',
-                ),
-                maxLines: 2,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppTimeField(
-                      label: 'Start time',
-                      value: _startTime.format(context),
-                      onTap: () async {
-                        final picked = await showAppCupertinoTimePicker(
-                          context,
-                          initialTime: _startTime,
-                        );
-                        if (picked != null) {
-                          setState(() {
-                            _startTime = picked;
-                            if (!_isAfter(_endTime, _startTime)) {
-                              _endTime = _addMinutes(_startTime, 30);
-                            }
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppTimeField(
-                      label: 'End time',
-                      value: _endTime.format(context),
-                      onTap: () async {
-                        final picked = await showAppCupertinoTimePicker(
-                          context,
-                          initialTime: _endTime,
-                        );
-                        if (picked != null && _isAfter(picked, _startTime)) {
-                          setState(() => _endTime = picked);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Mastery target',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
-                  if (_loadingProfile)
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    Text(
-                      '$_masteryTarget times',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<core.Frequency>(
-                initialValue: _frequency,
-                decoration: const InputDecoration(labelText: 'Frequency'),
-                items: core.Frequency.values
-                    .map(
-                      (f) => DropdownMenuItem(
-                        value: f,
-                        child: Text(_frequencyToLabel(f)),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Habit name', style: AppTheme.cardSubtitle),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'e.g. Morning meditation',
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        style: AppTheme.cardTitle,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name required'
+                            : null,
                       ),
-                    )
-                    .toList(),
-                onChanged: (v) =>
-                    setState(() => _frequency = v ?? core.Frequency.daily),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Focused',
-                      style: Theme.of(context).textTheme.bodyLarge,
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Behavior / Response',
+                        style: AppTheme.cardSubtitle,
+                      ),
+                      TextFormField(
+                        controller: _responseCtrl,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          hintText: 'Optional reminder text',
+                          border: InputBorder.none,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Time window', style: AppTheme.cardSubtitle),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppTimeField(
+                              label: 'Start',
+                              value: _startTime.format(context),
+                              onTap: () async {
+                                final picked = await showAppCupertinoTimePicker(
+                                  context,
+                                  initialTime: _startTime,
+                                );
+                                if (picked != null) {
+                                  setState(() {
+                                    _startTime = picked;
+                                    if (!_isAfter(_endTime, _startTime)) {
+                                      _endTime = _addMinutes(_startTime, 30);
+                                    }
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: AppTimeField(
+                              label: 'End',
+                              value: _endTime.format(context),
+                              onTap: () async {
+                                final picked = await showAppCupertinoTimePicker(
+                                  context,
+                                  initialTime: _endTime,
+                                );
+                                if (picked != null &&
+                                    _isAfter(picked, _startTime)) {
+                                  setState(() => _endTime = picked);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Card(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Mastery target',
+                              style: AppTheme.cardSubtitle,
+                            ),
+                            const SizedBox(height: 4),
+                            _loadingProfile
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    '$_masteryTarget times',
+                                    style: AppTheme.cardTitle,
+                                  ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Card(
+                  child: DropdownButtonFormField<core.Frequency>(
+                    dropdownColor: AppTheme.surface,
+                    style: AppTheme.cardTitle,
+                    decoration: const InputDecoration(
+                      labelText: 'Frequency',
+                      border: InputBorder.none,
                     ),
+                    value: _frequency,
+                    items: core.Frequency.values
+                        .map(
+                          (f) => DropdownMenuItem(
+                            value: f,
+                            child: Text(_frequencyToLabel(f)),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) =>
+                        setState(() => _frequency = v ?? core.Frequency.daily),
                   ),
-                  Switch(
-                    value: _isFocused,
-                    onChanged: (v) => setState(() => _isFocused = v),
+                ),
+                const SizedBox(height: 12),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    textStyle: AppTheme.cardTitle.copyWith(fontSize: 15),
                   ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(child: Text('Loose habit (not part of a routine)')),
-                  Switch(
-                    value: _isLoose,
-                    onChanged: (v) => setState(() => _isLoose = v),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _submit, child: const Text('Create')),
-            ],
+                  child: const Text('Create'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -259,5 +298,23 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
       case core.Frequency.custom:
         return 'Custom';
     }
+  }
+}
+
+class _Card extends StatelessWidget {
+  final Widget child;
+  const _Card({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: AppTheme.cardPadding,
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: AppTheme.cardRadius,
+        border: Border.all(color: Colors.white12),
+      ),
+      child: child,
+    );
   }
 }
