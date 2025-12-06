@@ -1,38 +1,16 @@
 import 'package:drift/drift.dart';
 
-import '../app_database.dart' as db;
 import '../app_database.dart';
 
-class HabitDao {
-  HabitDao(this._db);
+part 'habit_dao.g.dart';
 
-  final AppDatabase _db;
+@DriftAccessor(tables: [Habits])
+class HabitDao extends DatabaseAccessor<AppDatabase> with _$HabitDaoMixin {
+  HabitDao(AppDatabase db) : super(db);
 
-  Future<List<db.Habit>> allHabits() => _db.select(_db.habits).get();
-
-  Stream<List<db.Habit>> watchHabits() => _db.select(_db.habits).watch();
-
-  Future<void> upsertHabit(HabitsCompanion habit) async {
-    await _db.into(_db.habits).insertOnConflictUpdate(habit);
-  }
-
-  Future<void> deleteHabit(String habitId) async {
-    await (_db.delete(_db.habits)..where((tbl) => tbl.id.equals(habitId))).go();
-  }
-
-  Future<List<db.HabitLog>> logsForHabit(String habitId) {
-    return (_db.select(_db.habitLogs)
-          ..where((tbl) => tbl.habitId.equals(habitId))
-          ..orderBy([(t) => OrderingTerm.desc(t.date)]))
-        .get();
-  }
-
-  Future<void> insertLog(HabitLogsCompanion log) async {
-    await _db.into(_db.habitLogs).insertOnConflictUpdate(log);
-  }
-
-  Future<void> deleteLogs(String habitId) async {
-    await (_db.delete(_db.habitLogs)..where((tbl) => tbl.habitId.equals(habitId)))
-        .go();
-  }
+  Future<int> createHabit(HabitsCompanion companion) => into(habits).insert(companion);
+  Stream<List<Habit>> watchHabits() => select(habits).watch();
+  Future<List<Habit>> fetchHabits() => select(habits).get();
+  Future<bool> updateHabit(Habit habit) => update(habits).replace(habit);
+  Future<int> deleteHabit(int id) => (delete(habits)..where((tbl) => tbl.id.equals(id))).go();
 }

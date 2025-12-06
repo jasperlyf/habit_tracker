@@ -1,20 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../features/auth/presentation/bloc/auth_bloc.dart';
-import '../features/routines/presentation/bloc/routine_bloc.dart';
-import '../features/routines/data/repositories/routine_repository_impl.dart';
-import 'loading_page.dart';
-import 'main_page.dart';
-import '../features/auth/presentation/views/auth_page.dart';
-import '../features/onboarding/presentation/views/welcome_page.dart';
-import '../features/onboarding/presentation/views/traits_page.dart';
-import '../features/onboarding/presentation/views/reflection_page.dart';
-import '../features/onboarding/presentation/views/setup_page.dart';
-import '../features/profile/presentation/views/profile_page.dart';
-import '../features/routines/presentation/views/create_routine_page.dart';
+import 'package:habit_tracker/features/loading_page.dart';
+import 'package:habit_tracker/features/main_page.dart';
+import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_bloc.dart';
+import 'package:habit_tracker/features/onboarding/presentation/screens/auth_page.dart';
+import 'package:habit_tracker/features/onboarding/presentation/screens/reflection_page.dart';
+import 'package:habit_tracker/features/onboarding/presentation/screens/setup_page.dart';
+import 'package:habit_tracker/features/onboarding/presentation/screens/traits_page.dart';
+import 'package:habit_tracker/features/onboarding/presentation/screens/welcome_page.dart';
+import 'package:habit_tracker/features/profile/presentation/screens/profile_page.dart';
 
-/// Central app router using GoRouter.
 final GoRouter appRouter = GoRouter(
   initialLocation: '/loading',
   routes: [
@@ -86,51 +82,50 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: '/profile',
-      name: 'profile',
-      builder: (context, state) => const ProfilePage(),
-    ),
-    GoRoute(
       path: '/onboarding/setup',
       name: 'setup',
       builder: (context, state) => const SetupPage(),
     ),
     GoRoute(
+      path: '/profile',
+      name: 'profile',
+      builder: (context, state) => const ProfilePage(),
+    ),
+    GoRoute(
       path: '/main',
       name: 'main',
       builder: (context, state) => const MainPage(),
-      routes: [
-        GoRoute(
-          path: 'routine/create',
-          name: 'routine-create',
-          builder: (context, state) {
-            RoutineBloc? bloc;
-            String? initialName;
-            final extra = state.extra;
-            if (extra is RoutineBloc) {
-              bloc = extra;
-            } else if (extra is Map) {
-              final maybeBloc = extra['bloc'];
-              final maybeName = extra['initialName'];
-              if (maybeBloc is RoutineBloc) bloc = maybeBloc;
-              if (maybeName is String) initialName = maybeName;
-            }
+      // routes: [
+      //   GoRoute(
+      //     path: 'routine/create',
+      //     name: 'routine-create',
+      //     builder: (context, state) {
+      //       RoutineBloc? bloc;
+      //       String? initialName;
+      //       final extra = state.extra;
+      //       if (extra is RoutineBloc) {
+      //         bloc = extra;
+      //       } else if (extra is Map) {
+      //         final maybeBloc = extra['bloc'];
+      //         final maybeName = extra['initialName'];
+      //         if (maybeBloc is RoutineBloc) bloc = maybeBloc;
+      //         if (maybeName is String) initialName = maybeName;
+      //       }
 
-            if (bloc != null) {
-              return BlocProvider.value(
-                value: bloc,
-                child: CreateRoutinePage(initialName: initialName),
-              );
-            }
-            // Fallback: create a fresh bloc if none was passed (e.g. deep link)
-            return BlocProvider(
-              create: (_) =>
-                  RoutineBloc(repository: RoutineRepositoryImpl()),
-              child: CreateRoutinePage(initialName: initialName),
-            );
-          },
-        ),
-      ],
+      //       if (bloc != null) {
+      //         return BlocProvider.value(
+      //           value: bloc,
+      //           child: CreateRoutinePage(initialName: initialName),
+      //         );
+      //       }
+      //       // Fallback: create a fresh bloc if none was passed (e.g. deep link)
+      //       return BlocProvider(
+      //         create: (_) => RoutineBloc(repository: RoutineRepositoryImpl()),
+      //         child: CreateRoutinePage(initialName: initialName),
+      //       );
+      //     },
+      //   ),
+      // ],
     ),
   ],
 );
