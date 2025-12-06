@@ -105,7 +105,7 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Habit name', style: AppTheme.cardSubtitle),
+                      Text('Habit name', style: AppTheme.cardSubtitle),
                       TextFormField(
                         controller: _nameCtrl,
                         decoration: const InputDecoration(
@@ -126,7 +126,7 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Behavior / Response',
                         style: AppTheme.cardSubtitle,
                       ),
@@ -146,7 +146,7 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Time window', style: AppTheme.cardSubtitle),
+                      Text('Time window', style: AppTheme.cardSubtitle),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -200,7 +200,7 @@ class _CreateHabitPageState extends State<CreateHabitPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Mastery target',
                               style: AppTheme.cardSubtitle,
                             ),

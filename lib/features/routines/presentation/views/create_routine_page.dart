@@ -122,7 +122,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Routine name', style: AppTheme.cardSubtitle),
+                      Text('Routine name', style: AppTheme.cardSubtitle),
                       TextFormField(
                         controller: _nameCtrl,
                         decoration: const InputDecoration(
@@ -142,7 +142,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Description', style: AppTheme.cardSubtitle),
+                      Text('Description', style: AppTheme.cardSubtitle),
                       TextFormField(
                         controller: _descCtrl,
                         decoration: const InputDecoration(
@@ -161,7 +161,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                     children: [
                       Row(
                         children: [
-                          const Text('Activities', style: AppTheme.cardTitle),
+                          Text('Activities', style: AppTheme.cardTitle),
                           const Spacer(),
                           Text(
                             '${_activities.length} added',
@@ -171,7 +171,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                       ),
                       const SizedBox(height: 12),
                       if (_activities.isEmpty)
-                        const Text(
+                        Text(
                           'Add at least one activity to your routine.',
                           style: AppTheme.cardSubtitle,
                         )
@@ -248,12 +248,12 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Activities will be completed in order. Drag to reorder.',
                         style: AppTheme.cardSubtitle,
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'You can fill in full activity details after creating the routine.',
                         style: AppTheme.cardSubtitle,
                       ),

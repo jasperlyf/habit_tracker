@@ -1,3 +1,3 @@
 enum Frequency { daily, weekly, custom }
 
-const String kAppName = 'Habit Tracker';
+const String kAppName = 'Ascend';

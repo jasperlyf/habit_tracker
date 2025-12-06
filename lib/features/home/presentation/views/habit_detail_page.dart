@@ -9,6 +9,24 @@ import 'package:habit_tracker/features/routines/data/supabase_routine_service.da
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:habit_tracker/core/widgets/app_pickers.dart';
 
+bool _detailIsDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color _detailTextPrimary(BuildContext context) =>
+    _detailIsDark(context) ? Colors.white : const Color(0xFF0C1424);
+
+Color _detailTextSecondary(BuildContext context) =>
+    _detailIsDark(context) ? Colors.white70 : const Color(0xFF5C6375);
+
+Color _detailCardColor(BuildContext context) =>
+    _detailIsDark(context) ? const Color(0xFF1B1E23) : Colors.white;
+
+Color _detailBorderColor(BuildContext context) =>
+    _detailIsDark(context) ? Colors.white10 : const Color(0xFFE3E7F5);
+
+Color _detailIconColor(BuildContext context) =>
+    _detailTextSecondary(context);
+
 class HabitDetailPage extends StatefulWidget {
   final Habit habit;
   const HabitDetailPage({super.key, required this.habit});
@@ -112,7 +130,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     }
   }
 
-  Widget _row(String label, String value) {
+  Widget _row(BuildContext context, String label, String value) {
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
@@ -122,16 +142,16 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white70,
+                color: secondary,
               ),
             ),
           ),
           Expanded(
             child: Text(
               value.isEmpty ? '—' : value,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: primary),
             ),
           ),
         ],
@@ -142,20 +162,20 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
   Widget _routineRow() {
     final routineId = _habit.routineId;
     if (routineId == null) {
-      return _row('Routine', 'Loose habit');
+      return _row(context, 'Routine', 'Loose habit');
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 110,
             child: Text(
               'Routine',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white70,
+                color: _detailTextSecondary(context),
               ),
             ),
           ),
@@ -170,7 +190,7 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     : (name != null && name.isNotEmpty ? name : 'Routine $routineId');
                 return Text(
                   text,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: _detailTextPrimary(context)),
                 );
               },
             ),
@@ -186,11 +206,11 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       future: _activityFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
             child: Text(
               'Loading schedule…',
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: _detailTextSecondary(context)),
             ),
           );
         }
@@ -204,9 +224,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _row('Start time', startText),
-            _row('End time', endText),
-            _row('Total time', durationText),
+            _row(context, 'Start time', startText),
+            _row(context, 'End time', endText),
+            _row(context, 'Total time', durationText),
           ],
         );
       },
@@ -223,9 +243,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _row('Start time', _formatDateTime(start, context)),
-        _row('End time', _formatDateTime(end, context)),
-        _row('Total time', duration),
+        _row(context, 'Start time', _formatDateTime(start, context)),
+        _row(context, 'End time', _formatDateTime(end, context)),
+        _row(context, 'Total time', duration),
       ],
     );
   }
@@ -311,9 +331,14 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       await _openRoutineManager();
       return;
     }
+    final sheetColor =
+        _detailIsDark(context) ? const Color(0xFF1E222B) : Colors.white;
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
+    final iconColor = primary;
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1E222B),
+      backgroundColor: sheetColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -322,16 +347,15 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.swap_horiz, color: Colors.white),
-              title: const Text('Move to another routine',
-                  style: TextStyle(color: Colors.white)),
+              leading: Icon(Icons.swap_horiz, color: iconColor),
+              title: Text('Move to another routine',
+                  style: TextStyle(color: primary)),
               onTap: () => Navigator.of(ctx).pop('move'),
             ),
             ListTile(
-              leading:
-                  const Icon(Icons.remove_circle_outline, color: Colors.white),
-              title: const Text('Make loose habit',
-                  style: TextStyle(color: Colors.white)),
+              leading: Icon(Icons.remove_circle_outline, color: iconColor),
+              title: Text('Make loose habit',
+                  style: TextStyle(color: primary)),
               onTap: () => Navigator.of(ctx).pop('loose'),
             ),
           ],
@@ -372,10 +396,16 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
       fallback: habitEnd,
     );
 
+    final sheetColor =
+        _detailIsDark(context) ? const Color(0xFF1E222B) : Colors.white;
+    final dropdownColor =
+        _detailIsDark(context) ? const Color(0xFF2A303C) : const Color(0xFFF2F4FB);
+    final textColor = _detailTextPrimary(context);
+    final iconColor = _detailTextSecondary(context);
     final result = await showModalBottomSheet<_RoutineSelection>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E222B),
+      backgroundColor: sheetColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -418,10 +448,10 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Assign to routine',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: textColor,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
@@ -429,16 +459,16 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                   const SizedBox(height: 12),
                   DropdownButton<RoutineModel>(
                     value: selected,
-                    dropdownColor: const Color(0xFF2A303C),
+                    dropdownColor: dropdownColor,
                     isExpanded: true,
-                    iconEnabledColor: Colors.white70,
+                    iconEnabledColor: iconColor,
                     items: routines
                         .map(
                           (r) => DropdownMenuItem(
                             value: r,
                             child: Text(
                               r.name,
-                              style: const TextStyle(color: Colors.white),
+                              style: TextStyle(color: textColor),
                             ),
                           ),
                         )
@@ -646,22 +676,27 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     final target = _habit.masteryTarget <= 0 ? 1 : _habit.masteryTarget;
     final progress =
         (_habit.completions / target).clamp(0.0, 1.0).toDouble();
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    final primaryText = _detailTextPrimary(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1114),
+      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F1114),
+        backgroundColor: background,
         elevation: 0,
-        foregroundColor: Colors.white,
-        title: const Text('Habit Details'),
+        foregroundColor: primaryText,
+        title: Text(
+          'Habit Details',
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.w700),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.swap_horiz),
+            icon: Icon(Icons.swap_horiz, color: primaryText),
             tooltip: 'Manage routine',
             onPressed: _savingRoutineChange ? null : _showRoutineOptions,
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline),
+            icon: Icon(Icons.delete_outline, color: primaryText),
             onPressed: () => _confirmDelete(context),
           ),
         ],
@@ -734,11 +769,11 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
             future: _activityFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
+                return Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text(
                     'Loading routine timing…',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(color: _detailTextSecondary(context)),
                   ),
                 );
               }
@@ -762,7 +797,12 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
     return _InfoGroupCard(
       title: 'Description',
       children: [
-        Text(description, style: const TextStyle(color: Colors.white70)),
+        Builder(
+          builder: (context) => Text(
+            description,
+            style: TextStyle(color: _detailTextSecondary(context)),
+          ),
+        ),
         const SizedBox(height: 12),
         _InfoRow(label: 'Cue', value: _habit.cue),
         _InfoRow(label: 'Craving', value: _habit.craving),
@@ -909,27 +949,33 @@ class _StatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = _detailIsDark(context);
+    final bg = isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFECEFFF);
+    final labelColor =
+        isDark ? Colors.white70 : const Color(0xFF5E6378);
+    final valueColor =
+        isDark ? Colors.white : const Color(0xFF111526);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: Colors.white.withOpacity(0.2),
+        color: bg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              color: labelColor,
               fontSize: 11,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             value.isEmpty ? '—' : value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: valueColor,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -958,19 +1004,30 @@ class _HabitHeroBanner extends StatelessWidget {
       builder: (context, snapshot) {
         final routineLabel =
             habit.isLooseHabit ? 'Loose habit' : (snapshot.data ?? 'Routine habit');
+        final borderColor =
+            _detailIsDark(context) ? Colors.white12 : const Color(0xFFE0E5F5);
+        final gradient = _detailIsDark(context)
+            ? const [Color(0xFF2F3145), Color(0xFF12131D)]
+            : const [Color(0xFFE2E6FF), Color(0xFFD0D5F7)];
+        final titleColor = _detailIsDark(context)
+            ? Colors.white
+            : const Color(0xFF111526);
+        final subtitleColor = _detailIsDark(context)
+            ? Colors.white70
+            : const Color(0xFF5F6680);
         return Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2F3145), Color(0xFF12131D)],
+            gradient: LinearGradient(
+              colors: gradient,
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: borderColor),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.4),
+                color: Colors.black.withOpacity(0.2),
                 blurRadius: 24,
                 offset: const Offset(0, 18),
               ),
@@ -979,18 +1036,18 @@ class _HabitHeroBanner extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(routineLabel, style: const TextStyle(color: Colors.white54)),
+              Text(routineLabel, style: TextStyle(color: subtitleColor)),
               const SizedBox(height: 8),
               Text(
                 habit.name,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: titleColor,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 4),
-              Text(baseLabel, style: const TextStyle(color: Colors.white70)),
+              Text(baseLabel, style: TextStyle(color: subtitleColor)),
             ],
           ),
         );
@@ -1012,28 +1069,32 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = _detailCardColor(context);
+    final borderColor = _detailBorderColor(context);
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        color: const Color(0xFF1A1C23),
-        border: Border.all(color: Colors.white12),
+        color: cardColor,
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: Colors.white60, size: 18),
+          Icon(icon, color: secondary, size: 18),
           const SizedBox(height: 12),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: primary,
               fontSize: 18,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(color: Colors.white54)),
+          Text(label, style: TextStyle(color: secondary)),
         ],
       ),
     );
@@ -1073,22 +1134,26 @@ class _ScheduleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = _detailCardColor(context);
+    final borderColor = _detailBorderColor(context);
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: const Color(0xFF20222B),
-        border: Border.all(color: Colors.white12),
+        color: cardColor,
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+          Text(label, style: TextStyle(color: secondary, fontSize: 12)),
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: primary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1111,12 +1176,15 @@ class _InfoGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = _detailCardColor(context);
+    final borderColor = _detailBorderColor(context);
+    final primary = _detailTextPrimary(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        color: const Color(0xFF181B22),
-        border: Border.all(color: Colors.white10),
+        color: cardColor,
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1126,8 +1194,8 @@ class _InfoGroupCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),
@@ -1153,6 +1221,8 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final display = (value ?? '').isEmpty ? '—' : value!;
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1162,8 +1232,8 @@ class _InfoRow extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              style: const TextStyle(
-                color: Colors.white54,
+              style: TextStyle(
+                color: secondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1171,7 +1241,7 @@ class _InfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               display,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: primary),
             ),
           ),
         ],
@@ -1191,19 +1261,21 @@ class _SettingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = _detailTextPrimary(context);
+    final secondary = _detailTextSecondary(context);
     return _InfoGroupCard(
       title: 'Settings',
       children: [
         SwitchListTile.adaptive(
-          activeColor: Colors.white,
+          activeColor: Theme.of(context).colorScheme.primary,
           contentPadding: EdgeInsets.zero,
-          title: const Text(
+          title: Text(
             'Reminders',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            style: TextStyle(color: primary, fontWeight: FontWeight.w600),
           ),
-          subtitle: const Text(
+          subtitle: Text(
             'Get notified when it’s time for this habit.',
-            style: TextStyle(color: Colors.white60),
+            style: TextStyle(color: secondary),
           ),
           value: notificationsEnabled,
           onChanged: onToggleReminders,
@@ -1220,34 +1292,42 @@ class _DangerZoneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = _detailIsDark(context);
+    final primary = isDark ? Colors.white : const Color(0xFF2B1418);
+    final secondary = isDark ? Colors.white70 : const Color(0xFF5C0F18);
+    final background = isDark ? const Color(0xFF2B1418) : const Color(0xFFFFE8E6);
+    final borderColor = isDark
+        ? const Color(0xFFFF453A)
+        : const Color(0xFFFFB3AB);
+    final buttonBg = const Color(0xFFFF453A);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        color: const Color(0xFF2B1418),
-        border: Border.all(color: const Color(0xFFFF453A)),
+        color: background,
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Danger zone',
             style: TextStyle(
-              color: Colors.white,
+              color: primary,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Deleting this habit removes its history permanently.',
-            style: TextStyle(color: Colors.white70),
+            style: TextStyle(color: secondary),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF453A),
+                backgroundColor: buttonBg,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(

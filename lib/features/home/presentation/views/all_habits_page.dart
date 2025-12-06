@@ -13,9 +13,7 @@ class AllHabitsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Habits'),
-      ),
+      appBar: AppBar(title: const Text('Habits')),
       body: BlocBuilder<HabitsBloc, HabitsState>(
         builder: (context, state) {
           if (state is HabitsLoading) {

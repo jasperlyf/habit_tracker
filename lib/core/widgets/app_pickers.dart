@@ -20,9 +20,7 @@ Future<TimeOfDay?> showAppCupertinoTimePicker(
       onCancel: () => Navigator.of(ctx).pop(),
       onDone: () => Navigator.of(ctx).pop(temp),
       child: CupertinoTheme(
-        data: const CupertinoThemeData(
-          brightness: Brightness.dark,
-        ),
+        data: const CupertinoThemeData(brightness: Brightness.dark),
         child: CupertinoDatePicker(
           mode: CupertinoDatePickerMode.time,
           initialDateTime: initialDate,
@@ -49,9 +47,7 @@ Future<DateTime?> showAppCupertinoDatePicker(
       onCancel: () => Navigator.of(ctx).pop(),
       onDone: () => Navigator.of(ctx).pop(temp),
       child: CupertinoTheme(
-        data: const CupertinoThemeData(
-          brightness: Brightness.dark,
-        ),
+        data: const CupertinoThemeData(brightness: Brightness.dark),
         child: CupertinoDatePicker(
           mode: CupertinoDatePickerMode.date,
           initialDateTime: initialDate,

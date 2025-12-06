@@ -10,7 +10,6 @@ import '../features/auth/presentation/views/auth_page.dart';
 import '../features/onboarding/presentation/views/welcome_page.dart';
 import '../features/onboarding/presentation/views/traits_page.dart';
 import '../features/onboarding/presentation/views/reflection_page.dart';
-import '../features/onboarding/presentation/views/identity_page.dart';
 import '../features/onboarding/presentation/views/setup_page.dart';
 import '../features/profile/presentation/views/profile_page.dart';
 import '../features/routines/presentation/views/create_routine_page.dart';
@@ -90,29 +89,6 @@ final GoRouter appRouter = GoRouter(
       path: '/profile',
       name: 'profile',
       builder: (context, state) => const ProfilePage(),
-    ),
-    GoRoute(
-      path: '/onboarding/identity',
-      name: 'identity',
-      builder: (context, state) {
-        final extra = state.extra;
-        List<String> traits = const [];
-        String reflection = '';
-        bool returnToProfile = false;
-        if (extra is Map) {
-          final maybeTraits = extra['traits'];
-          final maybeReflection = extra['reflection'];
-          final rtp = extra['returnToProfile'];
-          if (maybeTraits is List<String>) traits = maybeTraits;
-          if (maybeReflection is String) reflection = maybeReflection;
-          if (rtp is bool) returnToProfile = rtp;
-        }
-        return IdentityPage(
-          traits: traits,
-          reflection: reflection,
-          returnToProfile: returnToProfile,
-        );
-      },
     ),
     GoRoute(
       path: '/onboarding/setup',

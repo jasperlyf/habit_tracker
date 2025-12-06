@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Simple Supabase helper to upsert the current user's profile.
@@ -22,6 +23,7 @@ class SupabaseProfileService {
     int? masteryTarget,
     DateTime? defaultStartTime,
     DateTime? defaultEndTime,
+    ThemeMode? themeMode,
   }) async {
     final client = _client;
     if (client == null) return;
@@ -38,6 +40,7 @@ class SupabaseProfileService {
         'default_start_time': defaultStartTime.toUtc().toIso8601String(),
       if (defaultEndTime != null)
         'default_end_time': defaultEndTime.toUtc().toIso8601String(),
+      if (themeMode != null) 'theme_mode': themeMode.name,
       'updated_at': DateTime.now().toIso8601String(),
     });
   }
@@ -85,6 +88,19 @@ class SupabaseProfileService {
       'email': user.email,
       'default_start_time': start.toUtc().toIso8601String(),
       'default_end_time': end.toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> updateThemePreference(ThemeMode mode) async {
+    final client = _client;
+    if (client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    await client.from('profiles').upsert({
+      'id': user.id,
+      'email': user.email,
+      'theme_mode': mode.name,
       'updated_at': DateTime.now().toIso8601String(),
     });
   }

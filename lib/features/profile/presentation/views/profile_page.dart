@@ -1,12 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:habit_tracker/app/app.dart';
 import 'package:habit_tracker/core/theme/app_theme.dart';
 import 'package:habit_tracker/core/utils/identity_store.dart';
 import 'package:habit_tracker/features/auth/data/supabase_profile_service.dart';
 import 'package:habit_tracker/core/widgets/app_pickers.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'mastery_target_page.dart';
+
+bool _isDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color _primaryTextColor(BuildContext context) =>
+    _isDark(context) ? Colors.white : const Color(0xFF0C1424);
+
+Color _secondaryTextColor(BuildContext context) =>
+    _isDark(context) ? Colors.white70 : const Color(0xFF5C6375);
+
+Color _cardColor(BuildContext context) =>
+    _isDark(context) ? const Color(0xFF1F2229) : Colors.white;
+
+Color _cardBorderColor(BuildContext context) =>
+    _isDark(context) ? Colors.white12 : const Color(0xFFE1E6F2);
+
+Color _sheetColor(BuildContext context) =>
+    _isDark(context) ? const Color(0xFF161a23) : Colors.white;
+
+Color _sheetTileColor(BuildContext context) =>
+    _isDark(context) ? const Color(0xFF1f222b) : const Color(0xFFF5F7FC);
+
+Color _sheetIconBackground(BuildContext context) => _isDark(context)
+    ? Colors.white.withOpacity(0.08)
+    : const Color(0xFFE5EAF7);
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -21,6 +49,9 @@ class _ProfilePageState extends State<ProfilePage> {
   TimeOfDay _defaultStartTime = const TimeOfDay(hour: 12, minute: 0);
   TimeOfDay _defaultEndTime = const TimeOfDay(hour: 13, minute: 0);
   bool _updatingDefaultTimes = false;
+  final SupabaseProfileService _profileService = SupabaseProfileService();
+  ThemeMode? _storedThemeMode;
+  bool _savingTheme = false;
 
   @override
   void initState() {
@@ -45,6 +76,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final parsedEnd = _timeOfDayFromIso(endIso);
       if (parsedStart != null) _defaultStartTime = parsedStart;
       if (parsedEnd != null) _defaultEndTime = parsedEnd;
+      _storedThemeMode = _themeModeFromString(res?['theme_mode'] as String?);
       return res;
     } catch (_) {
       return null;
@@ -257,10 +289,24 @@ class _ProfilePageState extends State<ProfilePage> {
         final traits = (data?['traits'] as List<dynamic>?)
                 ?.whereType<String>()
                 .toList() ??
-              IdentityStore.instance.traits;
+            IdentityStore.instance.traits;
         final masteryTarget = data?['mastery_target'] as int? ?? _masteryTarget;
         _masteryTarget = masteryTarget;
+        final themeController = App.of(context);
+        final storedTheme = _storedThemeMode ??
+            _themeModeFromString(data?['theme_mode'] as String?);
+        if (storedTheme != null &&
+            storedTheme != themeController.themeMode &&
+            mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            themeController.updateThemeMode(storedTheme);
+          });
+        }
+        final currentThemeMode = themeController.themeMode;
 
+        final primaryText = _primaryTextColor(context);
+        final secondaryText = _secondaryTextColor(context);
         return Scaffold(
           backgroundColor: AppTheme.background,
           body: SafeArea(
@@ -272,12 +318,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     IconButton(
                       onPressed: () => context.go('/main'),
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(Icons.arrow_back, color: primaryText),
                     ),
-                    const Text(
+                    Text(
                       'Profile',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: primaryText,
                         fontWeight: FontWeight.w700,
                         fontSize: 18,
                       ),
@@ -287,10 +333,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 12),
                 if (loading) ...[
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.only(bottom: 16),
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child: CircularProgressIndicator(color: primaryText),
                     ),
                   ),
                 ],
@@ -349,6 +395,19 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 20),
                 _ProfileSection(
+                  title: 'Appearance',
+                  items: [
+                    _ProfileSectionItem(
+                      title: 'Theme',
+                      subtitle: _savingTheme
+                          ? 'Saving...'
+                          : _themeModeLabel(currentThemeMode),
+                      onTap: _showThemePicker,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _ProfileSection(
                   title: 'Support',
                   items: [
                     _ProfileSectionItem(
@@ -380,9 +439,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _showSupportSheet() {
     final messenger = ScaffoldMessenger.of(context);
+    final primaryText = _primaryTextColor(context);
+    final secondaryText = _secondaryTextColor(context);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF161a23),
+      backgroundColor: _sheetColor(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -397,18 +458,18 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 const _SheetHandle(),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Help & Support',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: primaryText,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Reach out when you need a boost or browse quick tips to stay on track.',
-                  style: TextStyle(color: Colors.white70, height: 1.4),
+                  style: TextStyle(color: secondaryText, height: 1.4),
                 ),
                 const SizedBox(height: 20),
                 _SheetTile(
@@ -456,9 +517,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(sheetCtx).pop(),
-                    style: ElevatedButton.styleFrom(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF5AC8FA),
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -482,9 +543,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _showPrivacySheet() {
     final messenger = ScaffoldMessenger.of(context);
+    final primaryText = _primaryTextColor(context);
+    final secondaryText = _secondaryTextColor(context);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF161a23),
+      backgroundColor: _sheetColor(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -499,18 +562,18 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 const _SheetHandle(),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Privacy at Ascent',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: primaryText,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Your routines and reflections belong to you. We only store what is needed to keep your data in sync.',
-                  style: TextStyle(color: Colors.white70, height: 1.4),
+                  style: TextStyle(color: secondaryText, height: 1.4),
                 ),
                 const SizedBox(height: 20),
                 const _SheetTile(
@@ -544,8 +607,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     );
                   },
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.white24),
-                    foregroundColor: Colors.white,
+                    side: BorderSide(color: _cardBorderColor(context)),
+                    foregroundColor: primaryText,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -559,6 +622,122 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       },
     );
+  }
+
+  String _themeModeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Light';
+      case ThemeMode.dark:
+        return 'Dark';
+      case ThemeMode.system:
+      default:
+        return 'Match device';
+    }
+  }
+
+  ThemeMode? _themeModeFromString(String? value) {
+    switch (value) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      case 'system':
+        return ThemeMode.system;
+      default:
+        return null;
+    }
+  }
+
+  void _showThemePicker() {
+    final controller = App.of(context);
+    var selection = controller.themeMode;
+    final primaryText = _primaryTextColor(context);
+    final secondaryText = _secondaryTextColor(context);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _sheetColor(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: StatefulBuilder(
+            builder: (sheetCtx, setSheetState) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SheetHandle(),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Choose theme',
+                      style: TextStyle(
+                        color: primaryText,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Switch between light, dark, or follow your device setting.',
+                      style: TextStyle(color: secondaryText, height: 1.3),
+                    ),
+                    const SizedBox(height: 20),
+                    ...ThemeMode.values.map(
+                      (mode) => RadioListTile<ThemeMode>(
+                        value: mode,
+                        groupValue: selection,
+                        dense: true,
+                        activeColor: primaryText,
+                        onChanged: (value) async {
+                          if (value == null || _savingTheme) return;
+                          setSheetState(() => selection = value);
+                          Navigator.of(sheetCtx).pop();
+                          await _commitThemeMode(value);
+                        },
+                        title: Text(
+                          _themeModeLabel(mode),
+                          style: TextStyle(color: primaryText),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _commitThemeMode(ThemeMode mode) async {
+    final controller = App.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _savingTheme = true;
+      _storedThemeMode = mode;
+    });
+    try {
+      controller.updateThemeMode(mode);
+      await _profileService.updateThemePreference(mode);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${_themeModeLabel(mode)} theme applied')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to save theme: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _savingTheme = false);
+      }
+    }
   }
 }
 
@@ -581,19 +760,32 @@ class _ProfileHeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final initials =
         email.isNotEmpty ? email.substring(0, 1).toUpperCase() : 'A';
+    final isDark = _isDark(context);
+    final textPrimary = _primaryTextColor(context);
+    final textSecondary = _secondaryTextColor(context);
+    final gradient = isDark
+        ? const [Color(0xFF2A2C42), Color(0xFF14151F)]
+        : const [Color(0xFFE4E9FF), Color(0xFFCCD5FF)];
+    final borderColor =
+        isDark ? Colors.white10 : const Color(0xFFE0E7F7);
+    final chipColor =
+        isDark ? Colors.white12 : const Color(0xFFE5EAFC);
+    final chipTextColor = isDark ? Colors.white : const Color(0xFF0C1424);
+    final shadowColor =
+        isDark ? Colors.black.withOpacity(0.45) : const Color(0x336A7BFF);
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2A2C42), Color(0xFF14151F)],
+        gradient: LinearGradient(
+          colors: gradient,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.45),
+            color: shadowColor,
             blurRadius: 22,
             offset: const Offset(0, 18),
           ),
@@ -606,11 +798,13 @@ class _ProfileHeroCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 34,
-                backgroundColor: Colors.white.withOpacity(0.2),
+                backgroundColor: isDark
+                    ? Colors.white.withOpacity(0.2)
+                    : const Color(0xFFDEE6FF),
                 child: Text(
                   initials,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: chipTextColor,
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
                   ),
@@ -623,8 +817,8 @@ class _ProfileHeroCard extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: textPrimary,
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                       ),
@@ -632,14 +826,14 @@ class _ProfileHeroCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       email,
-                      style: const TextStyle(color: Colors.white60),
+                      style: TextStyle(color: textSecondary),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 onPressed: onEditTraits,
-                icon: const Icon(Icons.edit, color: Colors.white60),
+                icon: Icon(Icons.edit, color: textSecondary),
               ),
             ],
           ),
@@ -648,7 +842,7 @@ class _ProfileHeroCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               statement,
-              style: const TextStyle(color: Colors.white70, height: 1.4),
+              style: TextStyle(color: textSecondary, height: 1.4),
             ),
           ),
           if (traits.isNotEmpty) ...[
@@ -661,11 +855,11 @@ class _ProfileHeroCard extends StatelessWidget {
                 children: traits
                     .map(
                       (t) => Chip(
-                        backgroundColor: Colors.white12,
+                        backgroundColor: chipColor,
                         label: Text(
                           t,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: chipTextColor,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -692,20 +886,23 @@ class _ProfileSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = _cardColor(context);
+    final borderColor = _cardBorderColor(context);
+    final titleColor = _primaryTextColor(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F2229),
+        color: cardColor,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: titleColor,
               fontWeight: FontWeight.w700,
               fontSize: 15,
             ),
@@ -715,7 +912,7 @@ class _ProfileSection extends StatelessWidget {
             for (var i = 0; i < items.length; i++) ...[
               _ProfileSectionTile(item: items[i]),
               if (i != items.length - 1)
-                const Divider(color: Colors.white12),
+                Divider(color: borderColor),
             ],
           ],
         ],
@@ -745,23 +942,27 @@ class _ProfileSectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titleColor = _primaryTextColor(context);
+    final subtitleColor = _secondaryTextColor(context);
+    final iconColor =
+        _isDark(context) ? Colors.white54 : const Color(0xFF9399B4);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(
         item.title,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: titleColor,
           fontWeight: FontWeight.w600,
         ),
       ),
       subtitle: item.subtitle != null
           ? Text(
               item.subtitle!,
-              style: const TextStyle(color: Colors.white70),
+              style: TextStyle(color: subtitleColor),
             )
           : null,
-      trailing: item.trailing ??
-          const Icon(Icons.chevron_right, color: Colors.white54),
+      trailing:
+          item.trailing ?? Icon(Icons.chevron_right, color: iconColor),
       onTap: item.onTap,
     );
   }
@@ -774,11 +975,14 @@ class _LogoutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = _isDark(context);
+    final fg = isDark ? Colors.white : const Color(0xFF0C1424);
+    final bg = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5EAF7);
     return ElevatedButton(
       onPressed: () => onSignOut(),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2C2C2E),
-        foregroundColor: Colors.white,
+        backgroundColor: bg,
+        foregroundColor: fg,
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
@@ -797,13 +1001,16 @@ class _SheetHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = _isDark(context)
+        ? Colors.white24
+        : const Color(0x220C1424);
     return Align(
       alignment: Alignment.center,
       child: Container(
         width: 44,
         height: 4,
         decoration: BoxDecoration(
-          color: Colors.white24,
+          color: color,
           borderRadius: BorderRadius.circular(999),
         ),
       ),
@@ -826,15 +1033,22 @@ class _SheetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tileColor = _sheetTileColor(context);
+    final borderColor = _cardBorderColor(context);
+    final iconBg = _sheetIconBackground(context);
+    final titleColor = _primaryTextColor(context);
+    final subtitleColor = _secondaryTextColor(context);
+    final chevronColor =
+        _isDark(context) ? Colors.white30 : const Color(0xFFB3BACF);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF1f222b),
+          color: tileColor,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -843,10 +1057,10 @@ class _SheetTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
+                color: iconBg,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: Colors.white70),
+              child: Icon(icon, color: subtitleColor),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -855,8 +1069,8 @@ class _SheetTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: titleColor,
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
                     ),
@@ -864,13 +1078,13 @@ class _SheetTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: Colors.white70, height: 1.3),
+                    style: TextStyle(color: subtitleColor, height: 1.3),
                   ),
                 ],
               ),
             ),
             if (onTap != null)
-              const Icon(Icons.chevron_right, color: Colors.white30),
+              Icon(Icons.chevron_right, color: chevronColor),
           ],
         ),
       ),

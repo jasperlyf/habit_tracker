@@ -32,9 +32,7 @@ class _MasteryTargetPageState extends State<MasteryTargetPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mastery target'),
-      ),
+      appBar: AppBar(title: const Text('Mastery target')),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
