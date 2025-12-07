@@ -145,7 +145,6 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.all(20),
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
                       onPressed: () {
@@ -155,87 +154,104 @@ class _ProfilePageState extends State<ProfilePage> {
                           context.go('/main');
                         }
                       },
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                      icon: const Icon(Icons.close_rounded),
                       color: theme.colorScheme.onBackground,
                     ),
+                    const SizedBox(width: 8),
                     Text(
-                      'Profile',
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      'your profile.',
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onBackground,
                       ),
                     ),
-                    const SizedBox(width: 48),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _UserCard(tokens: tokens, name: data.username, email: data.email),
-                const SizedBox(height: 16),
-                _OverviewCard(snapshot: data, tokens: tokens),
-                const SizedBox(height: 20),
+                _PremiumCard(tokens: tokens),
+                const SizedBox(height: 24),
+                Text(
+                  'PERSONALIZE',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _QuickActionButton(
+                        tokens: tokens,
+                        icon: Icons.wb_sunny_outlined,
+                        title: 'Morning Preparation',
+                        onTap: () {},
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _QuickActionButton(
+                        tokens: tokens,
+                        icon: Icons.nightlight_round,
+                        title: 'Evening Reflection',
+                        onTap: () {},
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 28),
                 _SectionCard(
                   tokens: tokens,
-                  title: 'Local Settings',
+                  title: 'ACCOUNT',
                   children: [
-                    SwitchListTile(
-                      title: const Text('Notifications'),
-                      subtitle: const Text('Local reminders & nudges'),
-                      value: data.settings.notificationsEnabled,
-                      onChanged: (val) => _toggleNotifications(data, val),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Backups'),
-                      subtitle: Text(
-                        lastBackup == null
-                            ? 'No backup yet'
-                            : 'Last backup ${TimeOfDay.fromDateTime(lastBackup).format(context)}',
+                    _SettingsTile(
+                      label: 'Notifications',
+                      trailing: Switch(
+                        value: data.settings.notificationsEnabled,
+                        onChanged: (val) => _toggleNotifications(data, val),
                       ),
-                      value: data.settings.backupEnabled,
-                      onChanged: (val) => _toggleBackup(data, val),
                     ),
-                    TextButton.icon(
-                      onPressed: () => _markBackupNow(data),
-                      icon: const Icon(Icons.cloud_upload_outlined),
-                      label: const Text('Backup now'),
+                    _SettingsTile(
+                      label: 'Backups',
+                      subtitle: lastBackup == null
+                          ? 'No backup yet'
+                          : 'Last backup ${TimeOfDay.fromDateTime(lastBackup).format(context)}',
+                      onTap: () => _toggleBackup(data, !data.settings.backupEnabled),
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Theme'),
-                      subtitle: Text(themeMode.name),
-                      trailing: const Icon(Icons.chevron_right),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SectionCard(
+                  tokens: tokens,
+                  title: 'APPEARANCE',
+                  children: [
+                    _SettingsTile(
+                      label: 'Theme',
+                      subtitle: themeMode.name,
                       onTap: () => _showThemePicker(data, themeMode),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _SectionCard(
                   tokens: tokens,
-                  title: 'Subscription Cache',
+                  title: 'SUBSCRIPTION',
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Plan'),
-                      subtitle: Text(data.subscription.plan),
+                    _SettingsTile(
+                      label: 'Plan',
+                      subtitle: data.subscription.plan,
+                      onTap: () {},
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Premium'),
-                      subtitle: Text(
-                        data.subscription.isPremium ? 'Yes' : 'No',
-                      ),
+                    _SettingsTile(
+                      label: 'Expires',
+                      subtitle: data.subscription.expiresAt == null
+                          ? 'N/A'
+                          : DateTime.fromMillisecondsSinceEpoch(
+                              data.subscription.expiresAt!,
+                            ).toLocal().toString(),
+                      onTap: () {},
                     ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Expires'),
-                      subtitle: Text(
-                        data.subscription.expiresAt == null
-                            ? 'N/A'
-                            : DateTime.fromMillisecondsSinceEpoch(
-                                data.subscription.expiresAt!,
-                              ).toLocal().toString(),
-                      ),
-                    ),
-                    TextButton(
+                    const SizedBox(height: 8),
+                    ElevatedButton(
                       onPressed: () => _togglePremium(data),
                       child: Text(
                         data.subscription.isPremium
@@ -245,7 +261,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: () async {
                     await Supabase.instance.client.auth.signOut();
@@ -394,6 +410,100 @@ class _UserCard extends StatelessWidget {
   }
 }
 
+class _PremiumCard extends StatelessWidget {
+  const _PremiumCard({required this.tokens});
+
+  final AppThemeData tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: tokens.cardRadius,
+        gradient: tokens.highlightGradient,
+        boxShadow: tokens.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Unlock all our exercises, prompts, AI features,\ncloud sync, and more',
+            style: textTheme.titleMedium?.copyWith(
+              color: tokens.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'With Ascent premium plans',
+            style: textTheme.bodyMedium?.copyWith(
+              color: tokens.onPrimary.withOpacity(0.9),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () {},
+            style: ElevatedButton.styleFrom(
+              backgroundColor: tokens.onPrimary,
+              foregroundColor: Colors.black87,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+            ),
+            child: const Text('Subscribe'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionButton extends StatelessWidget {
+  const _QuickActionButton({
+    required this.tokens,
+    required this.icon,
+    required this.title,
+    this.onTap,
+  });
+
+  final AppThemeData tokens;
+  final IconData icon;
+  final String title;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onBg = Theme.of(context).colorScheme.onBackground;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          borderRadius: tokens.cardRadius,
+          border: Border.all(color: tokens.accent.withOpacity(0.2)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: onBg),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.tokens, required this.title, required this.children});
 
@@ -425,6 +535,36 @@ class _SectionCard extends StatelessWidget {
           ...children,
         ],
       ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.label,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String label;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTheme.of(context);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      subtitle: subtitle != null ? Text(subtitle!) : null,
+      trailing: trailing ?? const Icon(Icons.chevron_right),
+      onTap: onTap,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      tileColor: tokens.surface,
     );
   }
 }

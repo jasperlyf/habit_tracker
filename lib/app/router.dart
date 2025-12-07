@@ -8,6 +8,10 @@ import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_bloc.da
 import 'package:habit_tracker/features/onboarding/presentation/screens/auth_page.dart';
 import 'package:habit_tracker/features/onboarding/presentation/screens/welcome_page.dart';
 import 'package:habit_tracker/features/profile/presentation/screens/profile_page.dart';
+import 'package:habit_tracker/features/routines/presentation/screens/routine_detail_page.dart';
+import 'package:habit_tracker/features/routines/presentation/screens/activity_detail_page.dart';
+import 'package:habit_tracker/features/routines/presentation/screens/create_routine_page.dart';
+import 'package:habit_tracker/features/habits/presentation/screens/habit_detail_page.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/loading',
@@ -131,6 +135,55 @@ final GoRouter appRouter = GoRouter(
       //     },
       //   ),
       // ],
+    ),
+    GoRoute(
+      path: '/routine/create',
+      name: 'routine-create',
+      builder: (context, state) => const CreateRoutinePage(),
+    ),
+    GoRoute(
+      path: '/routine/:id',
+      name: 'routine-detail',
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '');
+        if (id == null) {
+          return const Scaffold(
+            body: Center(child: Text('Invalid routine')),
+          );
+        }
+        return RoutineDetailPage(id: id);
+      },
+    ),
+    GoRoute(
+      path: '/routine/:routineId/item/:itemId',
+      name: 'routine-activity-detail',
+      builder: (context, state) {
+        final routineId =
+            int.tryParse(state.pathParameters['routineId'] ?? '');
+        final itemId = int.tryParse(state.pathParameters['itemId'] ?? '');
+        if (routineId == null || itemId == null) {
+          return const Scaffold(
+            body: Center(child: Text('Invalid activity')),
+          );
+        }
+        return RoutineActivityDetailPage(
+          routineId: routineId,
+          itemId: itemId,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/habit/:id',
+      name: 'habit-detail',
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '');
+        if (id == null) {
+          return const Scaffold(
+            body: Center(child: Text('Invalid habit')),
+          );
+        }
+        return HabitDetailPage(habitId: id);
+      },
     ),
   ],
 );

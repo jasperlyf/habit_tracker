@@ -42,6 +42,7 @@ class RoutineItems extends Table {
   BoolColumn get isOptional => boolean().withDefault(const Constant(false))();
   IntColumn get position => integer()();
   IntColumn get createdAt => integer()();
+  IntColumn get durationMinutes => integer().withDefault(const Constant(5))();
 }
 
 @DataClassName('CompletionLog')
@@ -86,7 +87,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +97,9 @@ class AppDatabase extends _$AppDatabase {
         await m.database.customStatement(
           'DROP TABLE IF EXISTS onboarding_profiles',
         );
+      }
+      if (from < 5) {
+        await m.addColumn(routineItems, routineItems.durationMinutes);
       }
     },
   );

@@ -1242,6 +1242,18 @@ class $RoutineItemsTable extends RoutineItems
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _durationMinutesMeta = const VerificationMeta(
+    'durationMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> durationMinutes = GeneratedColumn<int>(
+    'duration_minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(5),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1250,6 +1262,7 @@ class $RoutineItemsTable extends RoutineItems
     isOptional,
     position,
     createdAt,
+    durationMinutes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1304,6 +1317,15 @@ class $RoutineItemsTable extends RoutineItems
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('duration_minutes')) {
+      context.handle(
+        _durationMinutesMeta,
+        durationMinutes.isAcceptableOrUnknown(
+          data['duration_minutes']!,
+          _durationMinutesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1337,6 +1359,10 @@ class $RoutineItemsTable extends RoutineItems
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
+      durationMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_minutes'],
+      )!,
     );
   }
 
@@ -1353,6 +1379,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
   final bool isOptional;
   final int position;
   final int createdAt;
+  final int durationMinutes;
   const RoutineItem({
     required this.id,
     required this.routineId,
@@ -1360,6 +1387,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
     required this.isOptional,
     required this.position,
     required this.createdAt,
+    required this.durationMinutes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1370,6 +1398,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
     map['is_optional'] = Variable<bool>(isOptional);
     map['position'] = Variable<int>(position);
     map['created_at'] = Variable<int>(createdAt);
+    map['duration_minutes'] = Variable<int>(durationMinutes);
     return map;
   }
 
@@ -1381,6 +1410,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
       isOptional: Value(isOptional),
       position: Value(position),
       createdAt: Value(createdAt),
+      durationMinutes: Value(durationMinutes),
     );
   }
 
@@ -1396,6 +1426,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
       isOptional: serializer.fromJson<bool>(json['isOptional']),
       position: serializer.fromJson<int>(json['position']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
+      durationMinutes: serializer.fromJson<int>(json['durationMinutes']),
     );
   }
   @override
@@ -1408,6 +1439,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
       'isOptional': serializer.toJson<bool>(isOptional),
       'position': serializer.toJson<int>(position),
       'createdAt': serializer.toJson<int>(createdAt),
+      'durationMinutes': serializer.toJson<int>(durationMinutes),
     };
   }
 
@@ -1418,6 +1450,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
     bool? isOptional,
     int? position,
     int? createdAt,
+    int? durationMinutes,
   }) => RoutineItem(
     id: id ?? this.id,
     routineId: routineId ?? this.routineId,
@@ -1425,6 +1458,7 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
     isOptional: isOptional ?? this.isOptional,
     position: position ?? this.position,
     createdAt: createdAt ?? this.createdAt,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
   );
   RoutineItem copyWithCompanion(RoutineItemsCompanion data) {
     return RoutineItem(
@@ -1436,6 +1470,9 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
           : this.isOptional,
       position: data.position.present ? data.position.value : this.position,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      durationMinutes: data.durationMinutes.present
+          ? data.durationMinutes.value
+          : this.durationMinutes,
     );
   }
 
@@ -1447,14 +1484,22 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
           ..write('title: $title, ')
           ..write('isOptional: $isOptional, ')
           ..write('position: $position, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationMinutes: $durationMinutes')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, routineId, title, isOptional, position, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    routineId,
+    title,
+    isOptional,
+    position,
+    createdAt,
+    durationMinutes,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1464,7 +1509,8 @@ class RoutineItem extends DataClass implements Insertable<RoutineItem> {
           other.title == this.title &&
           other.isOptional == this.isOptional &&
           other.position == this.position &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.durationMinutes == this.durationMinutes);
 }
 
 class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
@@ -1474,6 +1520,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
   final Value<bool> isOptional;
   final Value<int> position;
   final Value<int> createdAt;
+  final Value<int> durationMinutes;
   const RoutineItemsCompanion({
     this.id = const Value.absent(),
     this.routineId = const Value.absent(),
@@ -1481,6 +1528,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
     this.isOptional = const Value.absent(),
     this.position = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.durationMinutes = const Value.absent(),
   });
   RoutineItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -1489,6 +1537,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
     this.isOptional = const Value.absent(),
     required int position,
     required int createdAt,
+    this.durationMinutes = const Value.absent(),
   }) : routineId = Value(routineId),
        title = Value(title),
        position = Value(position),
@@ -1500,6 +1549,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
     Expression<bool>? isOptional,
     Expression<int>? position,
     Expression<int>? createdAt,
+    Expression<int>? durationMinutes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1508,6 +1558,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
       if (isOptional != null) 'is_optional': isOptional,
       if (position != null) 'position': position,
       if (createdAt != null) 'created_at': createdAt,
+      if (durationMinutes != null) 'duration_minutes': durationMinutes,
     });
   }
 
@@ -1518,6 +1569,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
     Value<bool>? isOptional,
     Value<int>? position,
     Value<int>? createdAt,
+    Value<int>? durationMinutes,
   }) {
     return RoutineItemsCompanion(
       id: id ?? this.id,
@@ -1526,6 +1578,7 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
       isOptional: isOptional ?? this.isOptional,
       position: position ?? this.position,
       createdAt: createdAt ?? this.createdAt,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
     );
   }
 
@@ -1550,6 +1603,9 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
+    if (durationMinutes.present) {
+      map['duration_minutes'] = Variable<int>(durationMinutes.value);
+    }
     return map;
   }
 
@@ -1561,7 +1617,8 @@ class RoutineItemsCompanion extends UpdateCompanion<RoutineItem> {
           ..write('title: $title, ')
           ..write('isOptional: $isOptional, ')
           ..write('position: $position, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('durationMinutes: $durationMinutes')
           ..write(')'))
         .toString();
   }
@@ -3243,6 +3300,7 @@ typedef $$RoutineItemsTableCreateCompanionBuilder =
       Value<bool> isOptional,
       required int position,
       required int createdAt,
+      Value<int> durationMinutes,
     });
 typedef $$RoutineItemsTableUpdateCompanionBuilder =
     RoutineItemsCompanion Function({
@@ -3252,6 +3310,7 @@ typedef $$RoutineItemsTableUpdateCompanionBuilder =
       Value<bool> isOptional,
       Value<int> position,
       Value<int> createdAt,
+      Value<int> durationMinutes,
     });
 
 class $$RoutineItemsTableFilterComposer
@@ -3290,6 +3349,11 @@ class $$RoutineItemsTableFilterComposer
 
   ColumnFilters<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMinutes => $composableBuilder(
+    column: $table.durationMinutes,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3332,6 +3396,11 @@ class $$RoutineItemsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get durationMinutes => $composableBuilder(
+    column: $table.durationMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RoutineItemsTableAnnotationComposer
@@ -3362,6 +3431,11 @@ class $$RoutineItemsTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMinutes => $composableBuilder(
+    column: $table.durationMinutes,
+    builder: (column) => column,
+  );
 }
 
 class $$RoutineItemsTableTableManager
@@ -3401,6 +3475,7 @@ class $$RoutineItemsTableTableManager
                 Value<bool> isOptional = const Value.absent(),
                 Value<int> position = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
+                Value<int> durationMinutes = const Value.absent(),
               }) => RoutineItemsCompanion(
                 id: id,
                 routineId: routineId,
@@ -3408,6 +3483,7 @@ class $$RoutineItemsTableTableManager
                 isOptional: isOptional,
                 position: position,
                 createdAt: createdAt,
+                durationMinutes: durationMinutes,
               ),
           createCompanionCallback:
               ({
@@ -3417,6 +3493,7 @@ class $$RoutineItemsTableTableManager
                 Value<bool> isOptional = const Value.absent(),
                 required int position,
                 required int createdAt,
+                Value<int> durationMinutes = const Value.absent(),
               }) => RoutineItemsCompanion.insert(
                 id: id,
                 routineId: routineId,
@@ -3424,6 +3501,7 @@ class $$RoutineItemsTableTableManager
                 isOptional: isOptional,
                 position: position,
                 createdAt: createdAt,
+                durationMinutes: durationMinutes,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

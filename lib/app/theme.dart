@@ -38,71 +38,71 @@ class AppThemeData {
 
 class AppTheme {
   static const AppThemeData _dark = AppThemeData(
-    background: Color(0xFF0F1114),
-    surface: Color(0xFF1B1E23),
-    inputFill: Color(0xFF2E3340),
-    inputBorder: Color(0xFF2E3340),
+    background: Color(0xFF05070D),
+    surface: Color(0xFF11131C),
+    inputFill: Color(0xFF191C25),
+    inputBorder: Color(0xFF262B39),
     primary: Color(0xFF0A84FF),
     onPrimary: Colors.white,
-    accent: Color(0xFF2E3340),
+    accent: Color(0xFF2F3545),
     textPrimary: Colors.white,
-    textSecondary: Color(0xFFB4BCCF),
-    overlay: Color(0xBF161A1F),
+    textSecondary: Color(0xFF9FA7BA),
+    overlay: Color(0x6613151F),
     highlightGradient: LinearGradient(
-      colors: [Color(0xFF5561EB), Color(0xFF7F6AF7)],
+      colors: [Color(0xFF3970FF), Color(0xFF7C4DFF)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
     cardShadow: [
       BoxShadow(
-        color: Color(0x66000000),
-        blurRadius: 26,
-        offset: Offset(0, 16),
+        color: Color(0x33000000),
+        blurRadius: 22,
+        offset: Offset(0, 18),
       ),
     ],
     surfaceShadow: [
       BoxShadow(
-        color: Color(0x40000000),
-        blurRadius: 18,
-        offset: Offset(0, 12),
+        color: Color(0x26000000),
+        blurRadius: 16,
+        offset: Offset(0, 10),
       ),
     ],
-    cardRadius: BorderRadius.all(Radius.circular(20)),
-    cardPadding: EdgeInsets.all(20),
+    cardRadius: BorderRadius.all(Radius.circular(24)),
+    cardPadding: EdgeInsets.all(22),
   );
 
   static const AppThemeData _light = AppThemeData(
-    background: Color(0xFFF9FBFF),
-    surface: Color(0xFFF3F6FD),
-    inputFill: Color(0xFFE9EEF9),
-    inputBorder: Color(0xFFD6DEEF),
+    background: Color(0xFFF2F4FB),
+    surface: Color(0xFFFFFFFF),
+    inputFill: Color(0xFFF4F6FC),
+    inputBorder: Color(0xFFE0E6F4),
     primary: Color(0xFF0A84FF),
     onPrimary: Colors.white,
-    accent: Color(0xFFCBD6EE),
-    textPrimary: Color(0xFF0C1424),
-    textSecondary: Color(0xFF5C6375),
-    overlay: Color(0xBFFFFFFF),
+    accent: Color(0xFFD5DDF0),
+    textPrimary: Color(0xFF080B12),
+    textSecondary: Color(0xFF5E6476),
+    overlay: Color(0xCCFFFFFF),
     highlightGradient: LinearGradient(
-      colors: [Color(0xFF7AB6FF), Color(0xFF9E8CFF)],
+      colors: [Color(0xFF6AB5FF), Color(0xFFB898FF)],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     ),
     cardShadow: [
       BoxShadow(
-        color: Color(0x1A000000),
-        blurRadius: 24,
-        offset: Offset(0, 12),
+        color: Color(0x15000000),
+        blurRadius: 30,
+        offset: Offset(0, 22),
       ),
     ],
     surfaceShadow: [
       BoxShadow(
-        color: Color(0x14000000),
-        blurRadius: 12,
+        color: Color(0x0F000000),
+        blurRadius: 16,
         offset: Offset(0, 8),
       ),
     ],
-    cardRadius: BorderRadius.all(Radius.circular(20)),
-    cardPadding: EdgeInsets.all(20),
+    cardRadius: BorderRadius.all(Radius.circular(24)),
+    cardPadding: EdgeInsets.all(22),
   );
 
   static AppThemeData of(BuildContext context) =>
@@ -114,7 +114,7 @@ class AppTheme {
   static ThemeData themeFor(Brightness brightness) {
     final tokens = _resolve(brightness);
     final base = brightness == Brightness.dark ? ThemeData.dark() : ThemeData.light();
-    final textTheme = base.textTheme.apply(fontFamily: 'Poppins');
+    final textTheme = base.textTheme;
 
     return base.copyWith(
       useMaterial3: true,
@@ -129,11 +129,15 @@ class AppTheme {
       scaffoldBackgroundColor: tokens.background,
       cardColor: tokens.surface,
       textTheme: textTheme.copyWith(
+        headlineLarge: textTheme.headlineLarge?.copyWith(color: tokens.textPrimary),
+        headlineMedium: textTheme.headlineMedium?.copyWith(color: tokens.textPrimary),
+        headlineSmall: textTheme.headlineSmall?.copyWith(color: tokens.textPrimary),
         titleLarge: textTheme.titleLarge?.copyWith(
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
           color: tokens.textPrimary,
         ),
+        titleMedium: textTheme.titleMedium?.copyWith(color: tokens.textPrimary),
         bodyLarge: textTheme.bodyLarge?.copyWith(color: tokens.textPrimary),
         bodyMedium: textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
         bodySmall: textTheme.bodySmall?.copyWith(color: tokens.textSecondary),
@@ -145,9 +149,8 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: tokens.textPrimary,
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
-          fontFamily: 'Poppins',
         ),
         iconTheme: IconThemeData(color: tokens.textPrimary),
       ),
@@ -155,15 +158,13 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: tokens.primary,
           foregroundColor: tokens.onPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: const StadiumBorder(),
           elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
           textStyle: const TextStyle(
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
-            fontFamily: 'Poppins',
+            fontFamily: 'SF Pro Text',
           ),
         ),
       ),
@@ -171,16 +172,14 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: tokens.textPrimary,
           side: BorderSide(color: tokens.accent),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: tokens.primary,
         foregroundColor: tokens.onPrimary,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
+          borderRadius: BorderRadius.all(Radius.circular(32)),
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
@@ -197,13 +196,13 @@ class AppTheme {
         fillColor: tokens.inputFill,
         hintStyle: TextStyle(color: tokens.textSecondary),
         labelStyle: TextStyle(color: tokens.textSecondary),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: tokens.inputBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: tokens.primary),
         ),
       ),

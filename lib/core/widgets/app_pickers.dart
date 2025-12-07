@@ -82,43 +82,40 @@ class AppTimeField extends StatelessWidget {
     final onBackground = theme.colorScheme.onBackground;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: tokens.accent.withOpacity(0.2)),
-        ),
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: onBackground.withOpacity(0.6),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: onBackground,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: onBackground.withOpacity(0.6),
+              fontWeight: FontWeight.w600,
             ),
-            const Spacer(),
-            Icon(
-              CupertinoIcons.chevron_down,
-              color: onBackground.withOpacity(0.5),
-              size: 18,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                value,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: onBackground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Icon(
+                CupertinoIcons.chevron_down,
+                color: onBackground.withOpacity(0.5),
+                size: 18,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 1,
+            color: tokens.accent.withOpacity(0.25),
+          ),
+        ],
       ),
     );
   }

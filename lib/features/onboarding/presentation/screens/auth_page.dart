@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:habit_tracker/app/theme.dart';
 import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_bloc.dart';
 import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_event.dart';
 import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_state.dart';
@@ -23,11 +24,21 @@ class _AuthPageState extends State<AuthPage> {
   bool _isLogin = true;
   bool _rememberEmail = false;
   String _lastRememberedEmail = '';
+  late final StreamSubscription<supa.AuthState> _authSubscription;
+  bool _showPassword = false;
+  bool _showConfirm = false;
 
   @override
   void initState() {
     super.initState();
     _loadLastEmail();
+    _authSubscription = supa.Supabase.instance.client.auth.onAuthStateChange
+        .listen((data) {
+      if (data.event == supa.AuthChangeEvent.signedIn && data.session != null) {
+        if (!mounted) return;
+        unawaited(_handlePostAuth());
+      }
+    });
   }
 
   Future<void> _loadLastEmail() async {
@@ -44,6 +55,7 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
+    _authSubscription.cancel();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
@@ -55,7 +67,18 @@ class _AuthPageState extends State<AuthPage> {
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
-    if (email.isEmpty || password.length < 6) return;
+    if (email.isEmpty) {
+      _showMessage(context, 'Please enter your email.');
+      return;
+    }
+    if (password.isEmpty) {
+      _showMessage(context, 'Please enter your password.');
+      return;
+    }
+    if (password.length < 6) {
+      _showMessage(context, 'Password must be at least 6 characters.');
+      return;
+    }
     if (!_isLogin && name.isEmpty) return;
     if (!_isLogin && password != _confirmCtrl.text) {
       ScaffoldMessenger.of(
@@ -79,13 +102,27 @@ class _AuthPageState extends State<AuthPage> {
         : bloc.add(SignUpRequested(name, email, password));
   }
 
+  void _switchMode(bool value) {
+    setState(() {
+      _isLogin = value;
+      if (value) {
+        _emailCtrl.text = _lastRememberedEmail;
+        _confirmCtrl.clear();
+      } else {
+        _emailCtrl.clear();
+        _nameCtrl.clear();
+        _passwordCtrl.clear();
+        _confirmCtrl.clear();
+      }
+    });
+  }
+
   Future<void> _signInWithGoogle(BuildContext context) async {
     try {
       await supa.Supabase.instance.client.auth.signInWithOAuth(
         supa.OAuthProvider.google,
         redirectTo: 'io.supabase.flutter://callback',
       );
-      await _handlePostAuth();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -105,6 +142,10 @@ class _AuthPageState extends State<AuthPage> {
     final onBackground = theme.colorScheme.onBackground;
     final muted = onBackground.withOpacity(0.65);
     final dividerColor = onBackground.withOpacity(0.12);
+    final tokens = AppTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final Color primaryButtonText =
+        isDark ? const Color(0xFF0C1424) : tokens.textPrimary;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -134,9 +175,19 @@ class _AuthPageState extends State<AuthPage> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _isLogin ? 'Welcome back' : 'Create your account',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: onBackground,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    'Build habits that elevate your life',
+                    _isLogin
+                        ? 'Sign in to continue your journey'
+                        : 'Start building better habits today',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: muted,
                     ),
@@ -144,22 +195,7 @@ class _AuthPageState extends State<AuthPage> {
                   const SizedBox(height: 32),
                   _ModeToggle(
                     isLogin: _isLogin,
-                    onChanged: loading
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _isLogin = value;
-                              if (value) {
-                                _emailCtrl.text = _lastRememberedEmail;
-                                _confirmCtrl.clear();
-                              } else {
-                                _emailCtrl.clear();
-                                _nameCtrl.clear();
-                                _passwordCtrl.clear();
-                                _confirmCtrl.clear();
-                              }
-                            });
-                          },
+                    onChanged: loading ? null : _switchMode,
                   ),
                   const SizedBox(height: 24),
                   _AuthField(
@@ -173,7 +209,7 @@ class _AuthPageState extends State<AuthPage> {
                   if (!_isLogin) ...[
                     _AuthField(
                       controller: _nameCtrl,
-                      label: 'Name',
+                      label: 'Full name',
                       hint: 'Enter your name',
                       textInputAction: TextInputAction.next,
                     ),
@@ -183,18 +219,41 @@ class _AuthPageState extends State<AuthPage> {
                     controller: _passwordCtrl,
                     label: 'Password',
                     hint: 'Enter your password',
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
+                    obscureText: !_showPassword,
+                    textInputAction:
+                        _isLogin ? TextInputAction.done : TextInputAction.next,
+                    suffix: IconButton(
+                      icon: Icon(
+                        _showPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: muted,
+                      ),
+                      onPressed: () => setState(
+                        () => _showPassword = !_showPassword,
+                      ),
+                    ),
                     onSubmitted: (_) => loading ? null : _submit(context),
                   ),
                   if (!_isLogin) ...[
                     const SizedBox(height: 16),
                     _AuthField(
                       controller: _confirmCtrl,
-                      label: 'Confirm Password',
+                      label: 'Confirm password',
                       hint: 'Re-enter your password',
-                      obscureText: true,
+                      obscureText: !_showConfirm,
                       textInputAction: TextInputAction.done,
+                      suffix: IconButton(
+                        icon: Icon(
+                          _showConfirm
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: muted,
+                        ),
+                        onPressed: () => setState(
+                          () => _showConfirm = !_showConfirm,
+                        ),
+                      ),
                       onSubmitted: (_) => loading ? null : _submit(context),
                     ),
                   ],
@@ -215,7 +274,22 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Password reset coming soon!'),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Forgot password?',
+                          style: TextStyle(color: muted),
+                        ),
+                      ),
+                    ),
                   ] else
                     const SizedBox(height: 16),
                   const SizedBox(height: 24),
@@ -223,42 +297,76 @@ class _AuthPageState extends State<AuthPage> {
                     height: 52,
                     child: ElevatedButton(
                       onPressed: loading ? null : () => _submit(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: tokens.onPrimary,
+                        foregroundColor: primaryButtonText,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
                       child: Text(
                         loading
                             ? 'Please wait...'
-                            : (_isLogin ? 'Log In' : 'Create Account'),
+                            : (_isLogin ? 'Sign In' : 'Sign Up'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
-                  if (_isLogin) ...[
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(child: Divider(color: dividerColor)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            'or',
-                            style: TextStyle(color: muted),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: dividerColor)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'OR',
+                          style: TextStyle(
+                            color: muted,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Expanded(child: Divider(color: dividerColor)),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    OutlinedButton(
+                      ),
+                      Expanded(child: Divider(color: dividerColor)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
                       onPressed: loading
                           ? null
-                          : () => _signInWithGoogle(context),
-                      child: Text(
-                        'Continue with Google',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: onBackground,
+                          : () => _switchMode(!_isLogin),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: tokens.surface,
+                        foregroundColor:
+                            isDark ? tokens.textPrimary : tokens.textPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
+                      child: Text(
+                        _isLogin ? 'Create an account' : 'Sign in instead',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 24),
+                  TextButton(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Support coming soon.'),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      'Need help?',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: muted,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -278,6 +386,7 @@ class _AuthField extends StatelessWidget {
     this.obscureText = false,
     this.textInputAction,
     this.onSubmitted,
+    this.suffix,
   });
 
   final TextEditingController controller;
@@ -287,11 +396,13 @@ class _AuthField extends StatelessWidget {
   final bool obscureText;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final Widget? suffix;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onBackground = theme.colorScheme.onBackground;
+    final tokens = AppTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -314,6 +425,13 @@ class _AuthField extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 18,
+            ),
+            suffixIcon: suffix,
+            filled: true,
+            fillColor: tokens.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: tokens.accent.withOpacity(0.2)),
             ),
           ),
         ),
@@ -397,3 +515,6 @@ class _ModeButton extends StatelessWidget {
     );
   }
 }
+  void _showMessage(BuildContext context, String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
