@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:habit_tracker/app/theme.dart';
 import 'package:habit_tracker/features/loading_page.dart';
 import 'package:habit_tracker/features/main_page.dart';
 import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_bloc.dart';
 import 'package:habit_tracker/features/onboarding/presentation/screens/auth_page.dart';
-import 'package:habit_tracker/features/onboarding/presentation/screens/reflection_page.dart';
-import 'package:habit_tracker/features/onboarding/presentation/screens/setup_page.dart';
-import 'package:habit_tracker/features/onboarding/presentation/screens/traits_page.dart';
 import 'package:habit_tracker/features/onboarding/presentation/screens/welcome_page.dart';
 import 'package:habit_tracker/features/profile/presentation/screens/profile_page.dart';
 
@@ -45,51 +43,58 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: '/onboarding/traits',
-      name: 'traits',
-      builder: (context, state) {
-        bool returnToProfile = false;
-        List<String> initial = const [];
-        final extra = state.extra;
-        if (extra is Map) {
-          final rtp = extra['returnToProfile'];
-          final init = extra['initialSelected'];
-          if (rtp is bool) returnToProfile = rtp;
-          if (init is List<String>) initial = init;
-        }
-        return TraitsPage(
-          returnToProfile: returnToProfile,
-          initialSelected: initial,
-        );
-      },
-    ),
-    GoRoute(
-      path: '/onboarding/reflection',
-      name: 'reflection',
-      builder: (context, state) {
-        final extra = state.extra;
-        List<String> traits = const [];
-        bool returnToProfile = false;
-        if (extra is List<String>) {
-          traits = extra;
-        } else if (extra is Map) {
-          final maybeTraits = extra['traits'];
-          final rtp = extra['returnToProfile'];
-          if (maybeTraits is List<String>) traits = maybeTraits;
-          if (rtp is bool) returnToProfile = rtp;
-        }
-        return ReflectionPage(traits: traits, returnToProfile: returnToProfile);
-      },
-    ),
-    GoRoute(
-      path: '/onboarding/setup',
-      name: 'setup',
-      builder: (context, state) => const SetupPage(),
-    ),
-    GoRoute(
       path: '/profile',
       name: 'profile',
-      builder: (context, state) => const ProfilePage(),
+      pageBuilder: (context, state) {
+        return CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: const Duration(milliseconds: 420),
+          reverseTransitionDuration: const Duration(milliseconds: 360),
+          child: const ProfilePage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curvedIn = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOutCubic,
+              reverseCurve: Curves.easeInOutCubic,
+            );
+            final slide = Tween<Offset>(
+              begin: const Offset(0.08, 0),
+              end: Offset.zero,
+            ).animate(curvedIn);
+            final fade = Tween<double>(begin: 0, end: 1).animate(curvedIn);
+            final tokens = AppTheme.of(context);
+            final overlayColor = tokens.overlay;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                FadeTransition(
+                  opacity: CurvedAnimation(
+                    parent: secondaryAnimation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: overlayColor,
+                    ),
+                  ),
+                ),
+                FadeTransition(
+                  opacity: fade,
+                  child: SlideTransition(
+                    position: slide,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: tokens.cardShadow,
+                      ),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     ),
     GoRoute(
       path: '/main',

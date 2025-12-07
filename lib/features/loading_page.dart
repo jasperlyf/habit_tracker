@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/app/theme.dart';
-import 'package:habit_tracker/core/utils/identity_store.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoadingPage extends StatefulWidget {
@@ -19,33 +18,29 @@ class _LoadingPageState extends State<LoadingPage> {
   }
 
   Future<void> _init() async {
-    try {
-      await IdentityStore.instance.load();
-    } catch (_) {
-      // ignore init errors for now
-    }
     await Future.delayed(const Duration(milliseconds: 800));
 
-    if (!mounted) return;
     SupabaseClient? client;
     try {
       client = Supabase.instance.client;
     } catch (_) {
       client = null;
     }
+    if (!mounted) return;
     final user = client?.auth.currentUser;
-    if (user != null || IdentityStore.instance.hasProfile) {
-      context.go('/main');
-    } else {
+    if (user == null) {
       context.go('/auth');
+    } else {
+      context.go('/main');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -55,20 +50,14 @@ class _LoadingPageState extends State<LoadingPage> {
                 width: 86,
                 height: 86,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3C4252),
+                  color: tokens.surface,
                   borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 12,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
+                  boxShadow: tokens.surfaceShadow,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_upward_rounded,
                   size: 42,
-                  color: Colors.white,
+                  color: tokens.onPrimary,
                 ),
               ),
               const SizedBox(height: 24),
@@ -78,12 +67,12 @@ class _LoadingPageState extends State<LoadingPage> {
                 errorBuilder: (context, error, stackTrace) => Text(
                   'Ascent',
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
+                    color: tokens.textPrimary,
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const CircularProgressIndicator(color: Colors.white),
+              CircularProgressIndicator(color: tokens.primary),
             ],
           ),
         ),

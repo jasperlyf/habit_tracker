@@ -1,5 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+
 import 'auth_event.dart';
 import 'auth_state.dart';
 
@@ -17,29 +18,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         email: event.email,
         password: event.password,
       );
-      emit(AuthAuthenticated());
+      emit(const AuthAuthenticated());
     } catch (e) {
-      emit(AuthUnauthenticated(message: e.toString()));
+      var message = e.toString();
+      if (message.toLowerCase().contains('already registered')) {
+        message = 'This email is already registered. Please log in instead.';
+      }
+      emit(AuthUnauthenticated(message: message));
     }
   }
 
   Future<void> _onSignUp(SignUpRequested event, Emitter<AuthState> emit) async {
     emit(AuthLoading());
     try {
-      final response = await Supabase.instance.client.auth.signUp(
+      await Supabase.instance.client.auth.signUp(
         email: event.email,
         password: event.password,
       );
-      final user = response.user;
-      if (user != null) {
-        await Supabase.instance.client.from('profiles').upsert({
-          'id': user.id,
-          'email': user.email,
-          'name': event.name.trim(),
-          'updated_at': DateTime.now().toIso8601String(),
-        });
-      }
-      emit(AuthAuthenticated());
+      emit(AuthAuthenticated(nameHint: event.name));
     } catch (e) {
       emit(AuthUnauthenticated(message: e.toString()));
     }

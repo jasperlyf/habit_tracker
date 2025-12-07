@@ -7,8 +7,10 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -20,36 +22,31 @@ class WelcomePage extends StatelessWidget {
                   width: 74,
                   height: 74,
                   decoration: BoxDecoration(
-                    color: AppTheme.surface,
+                    color: tokens.surface,
                     borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 12,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
+                    boxShadow: tokens.surfaceShadow,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.arrow_upward_rounded,
                     size: 38,
-                    color: Colors.white,
+                    color: tokens.onPrimary,
                   ),
                 ),
                 const SizedBox(height: 32),
-                const Text(
+                Text(
                   'Welcome to Ascent',
-                  style: TextStyle(
-                    fontSize: 24,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: tokens.textPrimary,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Build Upwards, Every Day.',
-                  style: TextStyle(fontSize: 15, color: Colors.white70),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -57,14 +54,6 @@ class WelcomePage extends StatelessWidget {
                   width: 180,
                   height: 46,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.surface,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
                     onPressed: () => context.go('/auth'),
                     child: const Text(
                       'Get Started',

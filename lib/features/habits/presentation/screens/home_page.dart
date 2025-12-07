@@ -11,8 +11,8 @@ class HomePage extends StatelessWidget {
         title: const Text('Habits'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.person),
-            onPressed: () => context.go('/profile'),
+            icon: const Icon(Icons.person_outline_rounded),
+            onPressed: () => context.push('/profile'),
           ),
         ],
       ),

@@ -11,7 +11,13 @@ class AuthInitial extends AuthState {}
 
 class AuthLoading extends AuthState {}
 
-class AuthAuthenticated extends AuthState {}
+class AuthAuthenticated extends AuthState {
+  final String? nameHint;
+  const AuthAuthenticated({this.nameHint});
+
+  @override
+  List<Object?> get props => [nameHint];
+}
 
 class AuthUnauthenticated extends AuthState {
   final String? message;

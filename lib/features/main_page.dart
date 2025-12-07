@@ -2,8 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import 'package:habit_tracker/app/theme.dart';
 import 'package:habit_tracker/features/habits/presentation/screens/home_page.dart';
 import 'package:habit_tracker/features/history/presentation/screens/history_page.dart';
 import 'package:habit_tracker/features/learn/presentation/screens/learn_page.dart';
@@ -31,6 +30,7 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = AppTheme.of(context);
     final surface = theme.colorScheme.surface;
     final onSurface = theme.colorScheme.onSurface;
     final accent = theme.colorScheme.primary;
@@ -61,18 +61,12 @@ class _MainPageState extends State<MainPage> {
                       ),
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(color: borderColor, width: 0.6),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 20,
-                          offset: const Offset(0, 12),
-                        ),
-                      ],
+                      boxShadow: tokens.surfaceShadow,
                     ),
                     child: CupertinoTabBar(
                       currentIndex: _currentIndex,
                       onTap: _onTap,
-                      backgroundColor: Colors.transparent,
+                      backgroundColor: surface.withOpacity(0),
                       activeColor: accent,
                       inactiveColor: onSurface.withOpacity(0.6),
                       border: const Border(top: BorderSide.none),

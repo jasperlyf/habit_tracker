@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:habit_tracker/app/theme.dart';
 
 Future<TimeOfDay?> showAppCupertinoTimePicker(
   BuildContext context, {
@@ -20,7 +21,9 @@ Future<TimeOfDay?> showAppCupertinoTimePicker(
       onCancel: () => Navigator.of(ctx).pop(),
       onDone: () => Navigator.of(ctx).pop(temp),
       child: CupertinoTheme(
-        data: const CupertinoThemeData(brightness: Brightness.dark),
+        data: CupertinoThemeData(
+          brightness: Theme.of(context).brightness,
+        ),
         child: CupertinoDatePicker(
           mode: CupertinoDatePickerMode.time,
           initialDateTime: initialDate,
@@ -74,13 +77,17 @@ class AppTimeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTheme.of(context);
+    final onBackground = theme.colorScheme.onBackground;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFF2C2F3A),
+          color: tokens.surface,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: tokens.accent.withOpacity(0.2)),
         ),
         child: Row(
           children: [
@@ -89,27 +96,25 @@ class AppTimeField extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 12,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: onBackground.withOpacity(0.6),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: onBackground,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
             const Spacer(),
-            const Icon(
+            Icon(
               CupertinoIcons.chevron_down,
-              color: Colors.white54,
+              color: onBackground.withOpacity(0.5),
               size: 18,
             ),
           ],
@@ -132,11 +137,13 @@ class _AppPickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTheme.of(context);
+    final onBackground = Theme.of(context).colorScheme.onBackground;
     return Container(
       height: 320,
-      decoration: const BoxDecoration(
-        color: Color(0xFF1C1F25),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Column(
         children: [
@@ -149,21 +156,27 @@ class _AppPickerSheet extends StatelessWidget {
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: onCancel,
-                  child: const Text('Cancel'),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(color: onBackground.withOpacity(0.7)),
+                  ),
                 ),
                 const Spacer(),
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: onDone,
-                  child: const Text(
+                  child: Text(
                     'Done',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: tokens.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 0, color: Colors.white10),
+          Divider(height: 0, color: onBackground.withOpacity(0.08)),
           Expanded(child: child),
         ],
       ),

@@ -5,6 +5,7 @@ import 'package:habit_tracker/app/theme.dart';
 import 'package:habit_tracker/core/database/app_database.dart';
 import 'package:habit_tracker/core/database/daos/local_settings_dao.dart';
 import 'package:habit_tracker/core/database/daos/local_subscription_dao.dart';
+import 'package:habit_tracker/core/database/database_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -23,7 +24,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    _db = AppDatabase();
+    _db = DatabaseProvider.instance;
     _settingsDao = LocalSettingsDao(_db);
     _subscriptionDao = LocalSubscriptionDao(_db);
     _snapshotFuture = _loadSnapshot();
@@ -36,12 +37,20 @@ class _ProfilePageState extends State<ProfilePage> {
     final habitCount = (await _db.select(_db.habits).get()).length;
     final routineCount = (await _db.select(_db.routines).get()).length;
     final completionCount = (await _db.select(_db.completionLogs).get()).length;
+    final user = Supabase.instance.client.auth.currentUser;
+    final username = user?.userMetadata?['username'] as String? ??
+        user?.userMetadata?['full_name'] as String? ??
+        user?.email?.split('@').first ??
+        'User';
+    final email = user?.email;
     return _ProfileSnapshot(
       settings: settings,
       subscription: sub,
       habitCount: habitCount,
       routineCount: routineCount,
       completionCount: completionCount,
+      username: username,
+      email: email,
     );
   }
 
@@ -63,10 +72,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _updateTheme(
-    _ProfileSnapshot snapshot,
-    ThemeMode mode,
-  ) async {
+  Future<void> _updateTheme(_ProfileSnapshot snapshot, ThemeMode mode) async {
     final themeController = App.of(context);
     final value = mode.name;
     await _settingsDao.updateTheme(snapshot.settings, value);
@@ -103,7 +109,9 @@ class _ProfilePageState extends State<ProfilePage> {
       isPremium: !current.isPremium,
       expiresAt: current.isPremium
           ? null
-          : DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
+          : DateTime.now()
+                .add(const Duration(days: 365))
+                .millisecondsSinceEpoch,
       lastSyncedAt: DateTime.now().millisecondsSinceEpoch,
     );
     await _subscriptionDao.upsert(newData);
@@ -115,19 +123,19 @@ class _ProfilePageState extends State<ProfilePage> {
     return FutureBuilder<_ProfileSnapshot>(
       future: _snapshotFuture,
       builder: (context, snapshot) {
+        final theme = Theme.of(context);
+        final tokens = AppTheme.of(context);
         if (!snapshot.hasData) {
-          return const Scaffold(
-            backgroundColor: Colors.black,
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
         final data = snapshot.data!;
-        final themeColor = Theme.of(context).scaffoldBackgroundColor;
+        final themeColor = theme.scaffoldBackgroundColor;
         final themeMode = _themeFromSetting(data.settings);
         final lastBackup = data.settings.lastBackupAt != null
-            ? DateTime.fromMillisecondsSinceEpoch(
-                data.settings.lastBackupAt!,
-              )
+            ? DateTime.fromMillisecondsSinceEpoch(data.settings.lastBackupAt!)
             : null;
 
         return Scaffold(
@@ -140,21 +148,33 @@ class _ProfilePageState extends State<ProfilePage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
-                      onPressed: () => context.go('/main'),
-                      icon: const Icon(Icons.arrow_back),
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go('/main');
+                        }
+                      },
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                      color: theme.colorScheme.onBackground,
                     ),
-                    const Text(
+                    Text(
                       'Profile',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onBackground,
+                      ),
                     ),
                     const SizedBox(width: 48),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _OverviewCard(snapshot: data),
+                _UserCard(tokens: tokens, name: data.username, email: data.email),
+                const SizedBox(height: 16),
+                _OverviewCard(snapshot: data, tokens: tokens),
                 const SizedBox(height: 20),
                 _SectionCard(
+                  tokens: tokens,
                   title: 'Local Settings',
                   children: [
                     SwitchListTile(
@@ -189,6 +209,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 20),
                 _SectionCard(
+                  tokens: tokens,
                   title: 'Subscription Cache',
                   children: [
                     ListTile(
@@ -199,8 +220,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Premium'),
-                      subtitle:
-                          Text(data.subscription.isPremium ? 'Yes' : 'No'),
+                      subtitle: Text(
+                        data.subscription.isPremium ? 'Yes' : 'No',
+                      ),
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -209,9 +231,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         data.subscription.expiresAt == null
                             ? 'N/A'
                             : DateTime.fromMillisecondsSinceEpoch(
-                                    data.subscription.expiresAt!)
-                                .toLocal()
-                                .toString(),
+                                data.subscription.expiresAt!,
+                              ).toLocal().toString(),
                       ),
                     ),
                     TextButton(
@@ -276,6 +297,8 @@ class _ProfileSnapshot {
     required this.habitCount,
     required this.routineCount,
     required this.completionCount,
+    required this.username,
+    this.email,
   });
 
   final LocalSetting settings;
@@ -283,12 +306,15 @@ class _ProfileSnapshot {
   final int habitCount;
   final int routineCount;
   final int completionCount;
+  final String username;
+  final String? email;
 }
 
 class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.snapshot});
+  const _OverviewCard({required this.snapshot, required this.tokens});
 
   final _ProfileSnapshot snapshot;
+  final AppThemeData tokens;
 
   @override
   Widget build(BuildContext context) {
@@ -298,36 +324,105 @@ class _OverviewCard extends StatelessWidget {
       _MetricCard(title: 'Logs', value: snapshot.completionCount.toString()),
     ];
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: tokens.cardPadding,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5561EB), Color(0xFF7F6AF7)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 20,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        borderRadius: tokens.cardRadius,
+        gradient: tokens.highlightGradient,
+        boxShadow: tokens.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Local data overview',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: tokens.onPrimary,
+                ),
           ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: cards,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UserCard extends StatelessWidget {
+  const _UserCard({required this.tokens, required this.name, this.email});
+
+  final AppThemeData tokens;
+  final String name;
+  final String? email;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: tokens.cardPadding,
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: tokens.cardRadius,
+        boxShadow: tokens.surfaceShadow,
+        border: Border.all(color: tokens.accent.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name,
+            style: textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: tokens.textPrimary,
+            ),
+          ),
+          if (email != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                email!,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: tokens.textSecondary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.tokens, required this.title, required this.children});
+
+  final AppThemeData tokens;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: tokens.cardPadding,
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: tokens.cardRadius,
+        border: Border.all(color: tokens.accent.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...children,
         ],
       ),
     );
@@ -342,55 +437,25 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTheme.of(context);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: tokens.onPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
           ),
           const SizedBox(height: 4),
           Text(
             title,
-            style: const TextStyle(color: Colors.white70),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tokens.onPrimary.withOpacity(0.8),
+                ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          ...children,
         ],
       ),
     );
