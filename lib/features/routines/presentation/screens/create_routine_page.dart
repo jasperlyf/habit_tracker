@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/daos/routine_dao.dart';
 import 'package:habit_tracker/core/database/database_provider.dart';
 import 'package:habit_tracker/core/widgets/app_pickers.dart';
@@ -35,8 +35,9 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   bool get _canSubmit {
     if (_nameController.text.trim().isEmpty) return false;
     if (_scheduledTime == null) return false;
-    return _activityControllers
-        .any((controller) => controller.text.trim().isNotEmpty);
+    return _activityControllers.any(
+      (controller) => controller.text.trim().isNotEmpty,
+    );
   }
 
   @override
@@ -48,11 +49,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
       _routineSub = _routineDao.watchRoutines(user.id).listen((routines) {
         _existingRoutineNames
           ..clear()
-          ..addAll(
-            routines.map(
-              (r) => r.routine.name.toLowerCase(),
-            ),
-          );
+          ..addAll(routines.map((r) => r.routine.name.toLowerCase()));
       });
     }
   }
@@ -134,15 +131,15 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
         activityDurations: durations,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Routine "$name" created')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Routine "$name" created')));
       context.pop();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to save routine: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to save routine: $error')));
     } finally {
       if (mounted) {
         setState(() => _saving = false);
@@ -164,15 +161,11 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
     }
     _activityControllers
       ..clear()
-      ..addAll(
-        template.activities
-            .map((a) => TextEditingController(text: a)),
-      );
+      ..addAll(template.activities.map((a) => TextEditingController(text: a)));
     _durationControllers
       ..clear()
       ..addAll(
-        template.durations
-            .map((d) => TextEditingController(text: '$d')),
+        template.durations.map((d) => TextEditingController(text: '$d')),
       );
     _scheduledTime = _guessStartTime(template);
     setState(() {});
@@ -215,8 +208,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
     final template = _pickTemplate(advance: isEmpty);
     _applyTemplate(template);
     final guessed = _scheduledTime;
-    final suffix =
-        guessed == null ? '' : ' • ${guessed.format(context)} start';
+    final suffix = guessed == null ? '' : ' • ${guessed.format(context)} start';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('AI drafted your ${template.name.toLowerCase()}$suffix'),
@@ -227,12 +219,13 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   void _polishDescription() {
     final text = _descriptionController.text.trim();
     if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add a description first')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Add a description first')));
       return;
     }
-    final polished = 'This routine helps me $text. Each activity builds momentum '
+    final polished =
+        'This routine helps me $text. Each activity builds momentum '
         'so I can finish the day feeling grounded and focused.';
     setState(() {
       _descriptionController.text = polished;
@@ -269,14 +262,17 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
     setState(() {
       for (var i = 0; i < additions.length; i++) {
         _activityControllers.add(TextEditingController(text: additions[i]));
-        _durationControllers
-            .add(TextEditingController(text: '${additionDurations[i]}'));
+        _durationControllers.add(
+          TextEditingController(text: '${additionDurations[i]}'),
+        );
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('AI suggested ${additions.length} new activit'
-            'y${additions.length > 1 ? 'ies' : ''}'),
+        content: Text(
+          'AI suggested ${additions.length} new activit'
+          'y${additions.length > 1 ? 'ies' : ''}',
+        ),
       ),
     );
   }
@@ -399,10 +395,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: _clearAll,
-                  child: const Text('Clear'),
-                ),
+                TextButton(onPressed: _clearAll, child: const Text('Clear')),
               ],
             ),
             const SizedBox(height: 20),
@@ -426,10 +419,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _editIcon,
-                    child: const Text('Edit'),
-                  ),
+                  TextButton(onPressed: _editIcon, child: const Text('Edit')),
                 ],
               ),
             ),
@@ -506,9 +496,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
             const SizedBox(height: 24),
             Text(
               'Activities',
-              style: theme.textTheme.bodySmall?.copyWith(
-                letterSpacing: 0.2,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 0.2),
             ),
             const SizedBox(height: 8),
             Container(
@@ -619,8 +607,8 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                 Text(
                   'Choose icon',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -640,10 +628,9 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceVariant
-                                .withOpacity(0.3),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceVariant.withOpacity(0.3),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           alignment: Alignment.center,

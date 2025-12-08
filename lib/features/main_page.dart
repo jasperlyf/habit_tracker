@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/features/habits/presentation/screens/home_page.dart';
 import 'package:habit_tracker/features/history/presentation/screens/history_page.dart';
 import 'package:habit_tracker/features/learn/presentation/screens/learn_page.dart';

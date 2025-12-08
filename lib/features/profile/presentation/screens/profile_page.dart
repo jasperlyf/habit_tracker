@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/app/app.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/app_database.dart';
 import 'package:habit_tracker/core/database/daos/local_settings_dao.dart';
 import 'package:habit_tracker/core/database/daos/local_subscription_dao.dart';
@@ -38,7 +38,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final routineCount = (await _db.select(_db.routines).get()).length;
     final completionCount = (await _db.select(_db.completionLogs).get()).length;
     final user = Supabase.instance.client.auth.currentUser;
-    final username = user?.userMetadata?['username'] as String? ??
+    final username =
+        user?.userMetadata?['username'] as String? ??
         user?.userMetadata?['full_name'] as String? ??
         user?.email?.split('@').first ??
         'User';
@@ -215,7 +216,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       subtitle: lastBackup == null
                           ? 'No backup yet'
                           : 'Last backup ${TimeOfDay.fromDateTime(lastBackup).format(context)}',
-                      onTap: () => _toggleBackup(data, !data.settings.backupEnabled),
+                      onTap: () =>
+                          _toggleBackup(data, !data.settings.backupEnabled),
                     ),
                   ],
                 ),
@@ -351,9 +353,9 @@ class _OverviewCard extends StatelessWidget {
         children: [
           Text(
             'Local data overview',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: tokens.onPrimary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: tokens.onPrimary),
           ),
           const SizedBox(height: 12),
           Row(
@@ -493,9 +495,9 @@ class _QuickActionButton extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -505,7 +507,11 @@ class _QuickActionButton extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.tokens, required this.title, required this.children});
+  const _SectionCard({
+    required this.tokens,
+    required this.title,
+    required this.children,
+  });
 
   final AppThemeData tokens;
   final String title;
@@ -561,9 +567,7 @@ class _SettingsTile extends StatelessWidget {
       subtitle: subtitle != null ? Text(subtitle!) : null,
       trailing: trailing ?? const Icon(Icons.chevron_right),
       onTap: onTap,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       tileColor: tokens.surface,
     );
   }
@@ -585,16 +589,16 @@ class _MetricCard extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: tokens.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: tokens.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             title,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: tokens.onPrimary.withOpacity(0.8),
-                ),
+              color: tokens.onPrimary.withOpacity(0.8),
+            ),
           ),
         ],
       ),

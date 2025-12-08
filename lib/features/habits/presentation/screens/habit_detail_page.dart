@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/daos/habit_dao.dart';
 import 'package:habit_tracker/core/database/app_database.dart';
 import 'package:habit_tracker/core/database/database_provider.dart';
@@ -16,8 +16,8 @@ class HabitDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final dao = HabitDao(DatabaseProvider.instance);
     return BlocProvider(
-      create: (_) => HabitDetailBloc(habitDao: dao)
-        ..add(HabitDetailRequested(habitId)),
+      create: (_) =>
+          HabitDetailBloc(habitDao: dao)..add(HabitDetailRequested(habitId)),
       child: const _HabitDetailView(),
     );
   }
@@ -45,8 +45,8 @@ class _HabitDetailView extends StatelessWidget {
                 );
               case HabitDetailStatus.success:
                 final habit = state.habit!;
-                final icon =
-                    (habit.icon ?? habit.name.substring(0, 1)).toUpperCase();
+                final icon = (habit.icon ?? habit.name.substring(0, 1))
+                    .toUpperCase();
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   children: [
@@ -76,7 +76,9 @@ class _HabitDetailView extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: tokens.surface,
                         borderRadius: tokens.cardRadius,
-                        border: Border.all(color: tokens.accent.withOpacity(0.2)),
+                        border: Border.all(
+                          color: tokens.accent.withOpacity(0.2),
+                        ),
                       ),
                       child: Column(
                         children: [
@@ -112,10 +114,7 @@ class _HabitDetailView extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: _MetricTile(
-                            label: 'Day streak',
-                            value: '0',
-                          ),
+                          child: _MetricTile(label: 'Day streak', value: '0'),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -126,10 +125,7 @@ class _HabitDetailView extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: _MetricTile(
-                            label: 'Success',
-                            value: '—',
-                          ),
+                          child: _MetricTile(label: 'Success', value: '—'),
                         ),
                       ],
                     ),
@@ -162,8 +158,7 @@ class _HabitDetailView extends StatelessWidget {
   }
 
   int _daysSince(int createdAt) {
-    final created =
-        DateTime.fromMillisecondsSinceEpoch(createdAt).toUtc();
+    final created = DateTime.fromMillisecondsSinceEpoch(createdAt).toUtc();
     final today = DateTime.now().toUtc();
     return today.difference(created).inDays + 1;
   }
@@ -250,10 +245,7 @@ class _MetricTile extends StatelessWidget {
 }
 
 class _ScheduleCard extends StatelessWidget {
-  const _ScheduleCard({
-    required this.tokens,
-    required this.description,
-  });
+  const _ScheduleCard({required this.tokens, required this.description});
 
   final AppThemeData tokens;
   final String description;
@@ -278,10 +270,7 @@ class _ScheduleCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            description,
-            style: theme.textTheme.bodyMedium,
-          ),
+          Text(description, style: theme.textTheme.bodyMedium),
         ],
       ),
     );

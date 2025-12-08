@@ -6,8 +6,8 @@ import '../core/database/daos/local_settings_dao.dart';
 import '../core/database/database_provider.dart';
 import '../features/onboarding/presentation/bloc/auth_bloc.dart';
 
-import 'router.dart';
-import 'theme.dart';
+import 'app_router.dart';
+import 'app_theme.dart';
 
 /// Root widget configuring themes and routing.
 class App extends StatefulWidget {

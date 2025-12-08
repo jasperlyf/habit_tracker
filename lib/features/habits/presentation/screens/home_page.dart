@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/app_database.dart';
 import 'package:habit_tracker/core/database/daos/habit_dao.dart';
 import 'package:habit_tracker/core/database/daos/routine_dao.dart';
@@ -96,10 +96,7 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('View all'),
-                  ),
+                  TextButton(onPressed: () {}, child: const Text('View all')),
                 ],
               ),
               Expanded(
@@ -143,8 +140,8 @@ class _HomePageState extends State<HomePage> {
                 Text(
                   'Create new',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _CreateOption(
@@ -153,7 +150,9 @@ class _HomePageState extends State<HomePage> {
                   onTap: () {
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Habit creation coming soon')),
+                      const SnackBar(
+                        content: Text('Habit creation coming soon'),
+                      ),
                     );
                   },
                 ),
@@ -337,9 +336,7 @@ class _RoutineList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (stream == null) {
-      return const Center(
-        child: Text('Sign in to start building routines'),
-      );
+      return const Center(child: Text('Sign in to start building routines'));
     }
     return StreamBuilder<List<RoutineWithItems>>(
       stream: stream,
@@ -364,10 +361,7 @@ class _RoutineList extends StatelessWidget {
             final data = routines[index];
             return GestureDetector(
               onTap: () => context.push('/routine/${data.routine.id}'),
-              child: _RoutineCard(
-                tokens: tokens,
-                routine: data,
-              ),
+              child: _RoutineCard(tokens: tokens, routine: data),
             );
           },
         );
@@ -437,8 +431,8 @@ class _RoutineCard extends StatelessWidget {
     final displayIcon = (routine.routine.icon?.trim().isNotEmpty ?? false)
         ? routine.routine.icon!.trim()
         : (routine.routine.name.isNotEmpty
-            ? routine.routine.name[0].toUpperCase()
-            : 'A');
+              ? routine.routine.name[0].toUpperCase()
+              : 'A');
     return Container(
       padding: tokens.cardPadding,
       decoration: BoxDecoration(
@@ -460,10 +454,7 @@ class _RoutineCard extends StatelessWidget {
                   border: Border.all(color: tokens.accent.withOpacity(0.3)),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  displayIcon,
-                  style: const TextStyle(fontSize: 22),
-                ),
+                child: Text(displayIcon, style: const TextStyle(fontSize: 22)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -516,10 +507,7 @@ class _RoutineCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      item.title,
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    child: Text(item.title, style: theme.textTheme.bodyMedium),
                   ),
                   Text(
                     '${item.durationMinutes} min',
@@ -589,57 +577,61 @@ class _HabitCard extends StatelessWidget {
           border: Border.all(color: tokens.accent.withOpacity(0.2)),
         ),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    decoration: completed
-                        ? TextDecoration.lineThrough
-                        : TextDecoration.none,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      decoration: completed
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                    ),
                   ),
                 ),
-              ),
-              Icon(
-                completed ? Icons.check_circle : Icons.circle_outlined,
-                color: completed ? tokens.primary : tokens.textSecondary,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            timeRange,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: tokens.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(Icons.local_fire_department, color: tokens.primary, size: 16),
-              const SizedBox(width: 4),
-              Text(
-                streakText,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: tokens.textSecondary,
+                Icon(
+                  completed ? Icons.check_circle : Icons.circle_outlined,
+                  color: completed ? tokens.primary : tokens.textSecondary,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              valueColor: AlwaysStoppedAnimation(tokens.primary),
-              backgroundColor: tokens.accent.withOpacity(0.2),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              timeRange,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: tokens.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  Icons.local_fire_department,
+                  color: tokens.primary,
+                  size: 16,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  streakText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                valueColor: AlwaysStoppedAnimation(tokens.primary),
+                backgroundColor: tokens.accent.withOpacity(0.2),
+              ),
+            ),
+          ],
         ),
       ),
     );

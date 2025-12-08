@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 
 Future<TimeOfDay?> showAppCupertinoTimePicker(
   BuildContext context, {
@@ -21,9 +21,7 @@ Future<TimeOfDay?> showAppCupertinoTimePicker(
       onCancel: () => Navigator.of(ctx).pop(),
       onDone: () => Navigator.of(ctx).pop(temp),
       child: CupertinoTheme(
-        data: CupertinoThemeData(
-          brightness: Theme.of(context).brightness,
-        ),
+        data: CupertinoThemeData(brightness: Theme.of(context).brightness),
         child: CupertinoDatePicker(
           mode: CupertinoDatePickerMode.time,
           initialDateTime: initialDate,
@@ -111,10 +109,7 @@ class AppTimeField extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Container(
-            height: 1,
-            color: tokens.accent.withOpacity(0.25),
-          ),
+          Container(height: 1, color: tokens.accent.withOpacity(0.25)),
         ],
       ),
     );

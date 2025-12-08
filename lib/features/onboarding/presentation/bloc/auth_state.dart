@@ -1,28 +1,26 @@
-import 'package:equatable/equatable.dart';
-
-abstract class AuthState extends Equatable {
+abstract class AuthState {
   const AuthState();
-
-  @override
-  List<Object?> get props => [];
 }
 
-class AuthInitial extends AuthState {}
+class AuthInitial extends AuthState {
+  const AuthInitial();
+}
 
-class AuthLoading extends AuthState {}
+class AuthLoading extends AuthState {
+  const AuthLoading();
+}
 
 class AuthAuthenticated extends AuthState {
   final String? nameHint;
   const AuthAuthenticated({this.nameHint});
-
-  @override
-  List<Object?> get props => [nameHint];
 }
 
 class AuthUnauthenticated extends AuthState {
   final String? message;
   const AuthUnauthenticated({this.message});
+}
 
-  @override
-  List<Object?> get props => [message];
+class AuthFailure extends AuthState {
+  final String message;
+  const AuthFailure(this.message);
 }

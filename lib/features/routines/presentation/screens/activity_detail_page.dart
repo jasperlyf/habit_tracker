@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/app_database.dart';
 import 'package:habit_tracker/core/database/daos/routine_dao.dart';
 import 'package:habit_tracker/core/database/database_provider.dart';
@@ -28,10 +28,7 @@ class RoutineActivityDetailPage extends StatelessWidget {
     return BlocProvider(
       create: (_) => RoutineActivityDetailBloc(routineDao: dao)
         ..add(
-          RoutineActivityDetailRequested(
-            routineId: routineId,
-            itemId: itemId,
-          ),
+          RoutineActivityDetailRequested(routineId: routineId, itemId: itemId),
         ),
       child: const _RoutineActivityDetailView(),
     );
@@ -48,8 +45,7 @@ class _RoutineActivityDetailView extends StatelessWidget {
     return Scaffold(
       backgroundColor: tokens.background,
       body: SafeArea(
-        child:
-            BlocBuilder<RoutineActivityDetailBloc, RoutineActivityDetailState>(
+        child: BlocBuilder<RoutineActivityDetailBloc, RoutineActivityDetailState>(
           builder: (context, state) {
             switch (state.status) {
               case RoutineActivityDetailStatus.loading:
@@ -204,9 +200,9 @@ class _RoutineActivityDetailView extends StatelessWidget {
   ) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to save habits')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Sign in to save habits')));
       return;
     }
     final habitDao = HabitDao(DatabaseProvider.instance);
@@ -233,10 +229,7 @@ class _RoutineActivityDetailView extends StatelessWidget {
 }
 
 class _InfoTile extends StatelessWidget {
-  const _InfoTile({
-    required this.label,
-    required this.value,
-  });
+  const _InfoTile({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -301,10 +294,7 @@ class _SectionCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            body,
-            style: theme.textTheme.bodyMedium,
-          ),
+          Text(body, style: theme.textTheme.bodyMedium),
         ],
       ),
     );

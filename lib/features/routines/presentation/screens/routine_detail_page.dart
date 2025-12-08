@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/core/database/daos/routine_dao.dart';
 import 'package:habit_tracker/core/database/database_provider.dart';
 import 'package:habit_tracker/features/routines/presentation/bloc/routine_detail_bloc.dart';
@@ -17,8 +17,8 @@ class RoutineDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final dao = RoutineDao(DatabaseProvider.instance);
     return BlocProvider(
-      create: (_) => RoutineDetailBloc(routineDao: dao)
-        ..add(RoutineDetailRequested(id)),
+      create: (_) =>
+          RoutineDetailBloc(routineDao: dao)..add(RoutineDetailRequested(id)),
       child: const _RoutineDetailView(),
     );
   }
@@ -65,17 +65,19 @@ class _RoutineDetailView extends StatelessWidget {
                             ),
                           ),
                         ),
-        TextButton(
-          onPressed: () => _handleRoutineUpdate(context, routine),
-          child: const Text('Update'),
-        ),
-        TextButton(
-          onPressed: () => _handleRoutineDelete(context, routine),
-          style: TextButton.styleFrom(
-            foregroundColor: Colors.redAccent,
-          ),
-          child: const Text('Delete'),
-        ),
+                        TextButton(
+                          onPressed: () =>
+                              _handleRoutineUpdate(context, routine),
+                          child: const Text('Update'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              _handleRoutineDelete(context, routine),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.redAccent,
+                          ),
+                          child: const Text('Delete'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -99,10 +101,7 @@ class _RoutineDetailView extends StatelessWidget {
   }
 }
 
-void _handleRoutineUpdate(
-  BuildContext context,
-  RoutineWithItems routine,
-) {
+void _handleRoutineUpdate(BuildContext context, RoutineWithItems routine) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text('Update flow for "${routine.routine.name}" coming soon.'),
@@ -110,10 +109,7 @@ void _handleRoutineUpdate(
   );
 }
 
-void _handleRoutineDelete(
-  BuildContext context,
-  RoutineWithItems routine,
-) {
+void _handleRoutineDelete(BuildContext context, RoutineWithItems routine) {
   showDialog<void>(
     context: context,
     builder: (ctx) {
@@ -136,11 +132,7 @@ void _handleRoutineDelete(
               if (context.mounted) {
                 Navigator.of(context).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '"${routine.routine.name}" deleted',
-                    ),
-                  ),
+                  SnackBar(content: Text('"${routine.routine.name}" deleted')),
                 );
               }
             },
@@ -235,7 +227,6 @@ class _RoutineSummaryCard extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _RoutineActivityTile extends StatelessWidget {
@@ -287,38 +278,35 @@ class _RoutineActivityTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (durationMinutes != null)
-                Text(
-                  '${durationMinutes!} min',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: tokens.textSecondary,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (durationMinutes != null)
+                  Text(
+                    '${durationMinutes!} min',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tokens.textSecondary,
+                    ),
                   ),
-                ),
-              if (startTime != null && endTime != null)
-                Text(
-                  '${DateFormat.jm().format(startTime!)} - ${DateFormat.jm().format(endTime!)}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.textSecondary,
+                if (startTime != null && endTime != null)
+                  Text(
+                    '${DateFormat.jm().format(startTime!)} - ${DateFormat.jm().format(endTime!)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: tokens.textSecondary,
+                    ),
                   ),
-                ),
-            ],
-          ),
-          if (onTap != null)
-            Icon(
-              Icons.chevron_right,
-              color: tokens.textSecondary,
+              ],
             ),
+            if (onTap != null)
+              Icon(Icons.chevron_right, color: tokens.textSecondary),
           ],
         ),
       ),
@@ -334,17 +322,15 @@ List<Widget> _buildActivityTiles(
   final start = _parseTime(routine.routine.scheduledTime);
   var elapsed = 0;
   for (final item in routine.items) {
-    final itemStart =
-        start?.add(Duration(minutes: elapsed));
+    final itemStart = start?.add(Duration(minutes: elapsed));
     final itemEnd = itemStart?.add(Duration(minutes: item.durationMinutes));
     elapsed += item.durationMinutes;
     tiles.add(
       _RoutineActivityTile(
         position: item.position + 1,
         title: item.title,
-        onTap: () => context.push(
-          '/routine/${routine.routine.id}/item/${item.id}',
-        ),
+        onTap: () =>
+            context.push('/routine/${routine.routine.id}/item/${item.id}'),
         durationMinutes: item.durationMinutes,
         startTime: itemStart,
         endTime: itemEnd,

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:habit_tracker/app/theme.dart';
+import 'package:habit_tracker/app/app_theme.dart';
 import 'package:habit_tracker/features/loading_page.dart';
 import 'package:habit_tracker/features/main_page.dart';
 import 'package:habit_tracker/features/onboarding/presentation/bloc/auth_bloc.dart';
 import 'package:habit_tracker/features/onboarding/presentation/screens/auth_page.dart';
-import 'package:habit_tracker/features/onboarding/presentation/screens/welcome_page.dart';
 import 'package:habit_tracker/features/profile/presentation/screens/profile_page.dart';
 import 'package:habit_tracker/features/routines/presentation/screens/routine_detail_page.dart';
 import 'package:habit_tracker/features/routines/presentation/screens/activity_detail_page.dart';
@@ -20,11 +19,6 @@ final GoRouter appRouter = GoRouter(
       path: '/loading',
       name: 'loading',
       builder: (context, state) => const LoadingPage(),
-    ),
-    GoRoute(
-      path: '/welcome',
-      name: 'welcome',
-      builder: (context, state) => const WelcomePage(),
     ),
     GoRoute(
       path: '/auth',
@@ -77,9 +71,7 @@ final GoRouter appRouter = GoRouter(
                     curve: Curves.easeOutCubic,
                   ),
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: overlayColor,
-                    ),
+                    decoration: BoxDecoration(color: overlayColor),
                   ),
                 ),
                 FadeTransition(
@@ -87,9 +79,7 @@ final GoRouter appRouter = GoRouter(
                   child: SlideTransition(
                     position: slide,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: tokens.cardShadow,
-                      ),
+                      decoration: BoxDecoration(boxShadow: tokens.cardShadow),
                       child: child,
                     ),
                   ),
@@ -147,9 +137,7 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '');
         if (id == null) {
-          return const Scaffold(
-            body: Center(child: Text('Invalid routine')),
-          );
+          return const Scaffold(body: Center(child: Text('Invalid routine')));
         }
         return RoutineDetailPage(id: id);
       },
@@ -158,18 +146,12 @@ final GoRouter appRouter = GoRouter(
       path: '/routine/:routineId/item/:itemId',
       name: 'routine-activity-detail',
       builder: (context, state) {
-        final routineId =
-            int.tryParse(state.pathParameters['routineId'] ?? '');
+        final routineId = int.tryParse(state.pathParameters['routineId'] ?? '');
         final itemId = int.tryParse(state.pathParameters['itemId'] ?? '');
         if (routineId == null || itemId == null) {
-          return const Scaffold(
-            body: Center(child: Text('Invalid activity')),
-          );
+          return const Scaffold(body: Center(child: Text('Invalid activity')));
         }
-        return RoutineActivityDetailPage(
-          routineId: routineId,
-          itemId: itemId,
-        );
+        return RoutineActivityDetailPage(routineId: routineId, itemId: itemId);
       },
     ),
     GoRoute(
@@ -178,9 +160,7 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '');
         if (id == null) {
-          return const Scaffold(
-            body: Center(child: Text('Invalid habit')),
-          );
+          return const Scaffold(body: Center(child: Text('Invalid habit')));
         }
         return HabitDetailPage(habitId: id);
       },
