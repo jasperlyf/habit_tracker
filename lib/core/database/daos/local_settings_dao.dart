@@ -13,7 +13,9 @@ class LocalSettingsDao extends DatabaseAccessor<AppDatabase>
     final existing = await select(localSettings).getSingleOrNull();
     if (existing != null) return existing;
     final id = await into(localSettings).insert(const LocalSettingsCompanion());
-    return (select(localSettings)..where((tbl) => tbl.id.equals(id))).getSingle();
+    return (select(
+      localSettings,
+    )..where((tbl) => tbl.id.equals(id))).getSingle();
   }
 
   Future<void> updateTheme(LocalSetting setting, String theme) {
@@ -21,17 +23,20 @@ class LocalSettingsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<void> toggleNotifications(LocalSetting setting, bool enabled) {
-    return update(localSettings)
-        .replace(setting.copyWith(notificationsEnabled: enabled));
+    return update(
+      localSettings,
+    ).replace(setting.copyWith(notificationsEnabled: enabled));
   }
 
   Future<void> toggleBackup(LocalSetting setting, bool enabled) {
-    return update(localSettings)
-        .replace(setting.copyWith(backupEnabled: enabled));
+    return update(
+      localSettings,
+    ).replace(setting.copyWith(backupEnabled: enabled));
   }
 
   Future<void> updateLastBackup(LocalSetting setting, int timestamp) {
-    return update(localSettings)
-        .replace(setting.copyWith(lastBackupAt: Value(timestamp)));
+    return update(
+      localSettings,
+    ).replace(setting.copyWith(lastBackupAt: Value(timestamp)));
   }
 }

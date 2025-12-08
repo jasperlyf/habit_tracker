@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_tracker/app/app_theme.dart';
@@ -20,59 +21,97 @@ class _LoadingPageState extends State<LoadingPage> {
   Future<void> _init() async {
     await Future.delayed(const Duration(milliseconds: 800));
 
-    SupabaseClient? client;
-    try {
-      client = Supabase.instance.client;
-    } catch (_) {
-      client = null;
-    }
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+
     if (!mounted) return;
-    final user = client?.auth.currentUser;
-    if (user == null) {
-      context.go('/auth');
-    } else {
-      context.go('/main');
-    }
+    context.go(user == null ? '/auth' : '/main');
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTheme.of(context);
+
     return Scaffold(
-      backgroundColor: tokens.background,
+      backgroundColor: Colors.black, // fully black background like Figma
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // ----- Circle Logo -----
               Container(
-                width: 86,
-                height: 86,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
-                  color: tokens.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: tokens.surfaceShadow,
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.06),
                 ),
-                child: Icon(
-                  Icons.arrow_upward_rounded,
-                  size: 42,
-                  color: tokens.onPrimary,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Image.asset(
-                'assets/ascent_word.png',
-                width: 200,
-                errorBuilder: (context, error, stackTrace) => Text(
-                  'Ascent',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: tokens.textPrimary,
+                child: Center(
+                  child: Image.asset(
+                    'assets/ascent_logo.png',
+                    width: 48,
+                    height: 48,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.terrain_rounded,
+                      color: Colors.white,
+                      size: 44,
+                    ),
                   ),
                 ),
               ),
+
+              const SizedBox(height: 28),
+
+              // ----- Ascent Title -----
+              Text(
+                "Ascent",
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                  letterSpacing: 0.2,
+                ),
+              ),
+
               const SizedBox(height: 24),
-              CircularProgressIndicator(color: tokens.primary),
+
+              // ----- Thin Loading Bar -----
+              Container(
+                width: 200,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(seconds: 1),
+                    builder: (context, value, _) {
+                      return Container(
+                        width: 200 * value,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ----- Subtitle -----
+              Text(
+                "Build habits that elevate your life",
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withOpacity(0.7),
+                ),
+              ),
             ],
           ),
         ),
