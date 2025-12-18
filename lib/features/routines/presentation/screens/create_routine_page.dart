@@ -23,8 +23,15 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
     TextEditingController(),
   ];
   final List<TextEditingController> _durationControllers = [
-    TextEditingController(text: '10'),
+    TextEditingController(text: '5'),
   ];
+  static const List<String> _scheduleOptions = [
+    'Daily',
+    'Weekdays',
+    'Weekends',
+    'Custom',
+  ];
+  String _scheduleOption = _scheduleOptions.first;
   TimeOfDay? _scheduledTime;
   int _lastTemplateIndex = -1;
   late final RoutineDao _routineDao;
@@ -72,7 +79,7 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   void _addActivity() {
     setState(() {
       _activityControllers.add(TextEditingController());
-      _durationControllers.add(TextEditingController(text: '10'));
+      _durationControllers.add(TextEditingController(text: '5'));
     });
   }
 
@@ -367,213 +374,365 @@ class _CreateRoutinePageState extends State<CreateRoutinePage> {
   Widget build(BuildContext context) {
     final tokens = AppTheme.of(context);
     final theme = Theme.of(context);
+    final activeActivities = _activityControllers
+        .where((controller) => controller.text.trim().isNotEmpty)
+        .length;
     return Scaffold(
       backgroundColor: tokens.background,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                  color: theme.colorScheme.onBackground,
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/main');
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Create Routine',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                TextButton(onPressed: _clearAll, child: const Text('Clear')),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: Column(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      color: tokens.surface,
-                      borderRadius: BorderRadius.circular(48),
-                      border: Border.all(color: tokens.accent.withOpacity(0.3)),
-                    ),
-                    alignment: Alignment.center,
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                    color: theme.colorScheme.onBackground,
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/main');
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
                     child: Text(
-                      _iconDisplay(),
-                      style: const TextStyle(
-                        fontSize: 32,
+                      'Create Routine',
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                  TextButton(onPressed: _editIcon, child: const Text('Edit')),
+                  TextButton(onPressed: _clearAll, child: const Text('Clear')),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Routine Name', style: theme.textTheme.bodySmall),
-                TextButton.icon(
-                  onPressed: _suggestRoutine,
-                  icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                  label: const Text('Ask AI'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Morning routine',
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Description', style: theme.textTheme.bodySmall),
-                TextButton(
-                  onPressed: _polishDescription,
-                  child: const Text('Polish with AI'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _descriptionController,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'Optional description',
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Routine start time', style: theme.textTheme.bodySmall),
-                TextButton.icon(
-                  onPressed: () {
-                    final suggestion = _timeSuggestionFromContext();
-                    setState(() => _scheduledTime = suggestion);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Start time set to ${suggestion.format(context)}',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                  label: const Text('Ask AI'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            AppTimeField(
-              label: 'Start time',
-              value: _scheduledTime == null
-                  ? 'Required'
-                  : _scheduledTime!.format(context),
-              onTap: _pickScheduledTime,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Activities',
-              style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 0.2),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: tokens.surface,
-                borderRadius: tokens.cardRadius,
-                border: Border.all(color: tokens.accent.withOpacity(0.2)),
-              ),
-              child: Column(
-                children: [
-                  ReorderableListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    buildDefaultDragHandles: false,
-                    itemCount: _activityControllers.length,
-                    onReorder: _reorderActivities,
-                    itemBuilder: (context, index) {
-                      return Column(
-                        key: ValueKey('activity_$index'),
-                        children: [
-                          _ActivityField(
-                            index: index,
-                            controller: _activityControllers[index],
-                            durationController: _durationControllers[index],
-                            onChanged: (_) => setState(() {}),
-                            onRemove: _activityControllers.length == 1
-                                ? null
-                                : () => _removeActivity(index),
+              const SizedBox(height: 18),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 540),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: tokens.surface,
+                      borderRadius: BorderRadius.circular(36),
+                      border: Border.all(color: tokens.accent.withOpacity(0.35)),
+                      boxShadow: tokens.surfaceShadow,
+                    ),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 90,
+                                height: 90,
+                                decoration: BoxDecoration(
+                                  color: tokens.inputFill,
+                                  borderRadius: BorderRadius.circular(48),
+                                  border: Border.all(
+                                    color: tokens.accent.withOpacity(0.3),
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  _iconDisplay(),
+                                  style: const TextStyle(
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _editIcon,
+                                child: const Text('Edit icon'),
+                              ),
+                            ],
                           ),
-                          if (index != _activityControllers.length - 1)
-                            Divider(color: tokens.accent.withOpacity(0.2)),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _addActivity,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add activity'),
-                      ),
-                      TextButton.icon(
-                        onPressed: _suggestActivities,
-                        icon: const Icon(Icons.auto_awesome_outlined),
-                        label: const Text('Suggest with AI'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Activities will be completed in order. Drag to reorder.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tokens.textSecondary,
+                        ),
+                        const SizedBox(height: 20),
+                        _buildRowHeader(
+                          context,
+                          'Routine Name',
+                          TextButton.icon(
+                            onPressed: _suggestRoutine,
+                            icon: const Icon(
+                              Icons.auto_fix_high_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Ask AI'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _fieldShell(
+                          context,
+                          child: TextField(
+                            controller: _nameController,
+                            decoration: const InputDecoration.collapsed(
+                              hintText: 'Morning Momentum',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        _buildRowHeader(
+                          context,
+                          'Description',
+                          TextButton(
+                            onPressed: _polishDescription,
+                            child: const Text('Polish with AI'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _fieldShell(
+                          context,
+                          child: TextField(
+                            controller: _descriptionController,
+                            minLines: 2,
+                            maxLines: 4,
+                            decoration: const InputDecoration.collapsed(
+                              hintText: 'Optional description',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        _buildRowHeader(
+                          context,
+                          'Routine start time',
+                          TextButton.icon(
+                            onPressed: () {
+                              final suggestion = _timeSuggestionFromContext();
+                              setState(() => _scheduledTime = suggestion);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Start time set to ${suggestion.format(context)}',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.auto_fix_high_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Ask AI'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.inputFill,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: tokens.inputBorder),
+                          ),
+                          child: AppTimeField(
+                            label: 'Start time',
+                            value: _scheduledTime == null
+                                ? 'Required'
+                                : _scheduledTime!.format(context),
+                            onTap: _pickScheduledTime,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Schedule',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: _scheduleOptions
+                              .map((option) =>
+                                  _scheduleOptionChip(option, tokens, theme))
+                              .toList(),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Activities',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          constraints: const BoxConstraints(minHeight: 220),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          decoration: BoxDecoration(
+                            color: tokens.inputFill,
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(
+                              color: tokens.accent.withOpacity(0.25),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: tokens.background.withOpacity(0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              ReorderableListView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                buildDefaultDragHandles: false,
+                                itemCount: _activityControllers.length,
+                                onReorder: _reorderActivities,
+                                itemBuilder: (context, index) {
+                                  return Column(
+                                    key: ValueKey('activity_$index'),
+                                    children: [
+                                      _ActivityField(
+                                        index: index,
+                                        controller: _activityControllers[index],
+                                        durationController:
+                                            _durationControllers[index],
+                                        onChanged: (_) => setState(() {}),
+                                        onRemove: _activityControllers.length == 1
+                                            ? null
+                                            : () => _removeActivity(index),
+                                      ),
+                                      if (index != _activityControllers.length - 1)
+                                        Divider(
+                                          color: tokens.accent.withOpacity(0.25),
+                                          height: 1,
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: _addActivity,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Add activity'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _suggestActivities,
+                                    icon: const Icon(
+                                        Icons.auto_awesome_outlined),
+                                    label: const Text('Suggest with AI'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Activities will be completed in order. Drag to reorder.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: tokens.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                                const SizedBox(height: 20),
+                        Text(
+                          '$activeActivities activit'
+                          '${activeActivities == 1 ? 'y' : 'ies'}',
+                          style:
+                              theme.textTheme.bodySmall?.copyWith(
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _canSubmit && !_saving ? _submit : null,
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Create Routine'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _canSubmit && !_saving ? _submit : null,
-                child: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Create Routine'),
-              ),
-            ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRowHeader(BuildContext context, String label, Widget action) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 0.4),
+        ),
+        action,
+      ],
+    );
+  }
+
+  Widget _fieldShell(BuildContext context, {required Widget child}) {
+    final tokens = AppTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: tokens.inputFill,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: tokens.inputBorder),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _scheduleOptionChip(
+    String option,
+    AppThemeData tokens,
+    ThemeData theme,
+  ) {
+    final selected = _scheduleOption == option;
+    return GestureDetector(
+      onTap: () => setState(() => _scheduleOption = option),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? tokens.primary.withOpacity(0.15) : tokens.inputFill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? tokens.primary
+                : tokens.accent.withOpacity(0.3),
+          ),
+        ),
+        child: Text(
+          option,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: selected ? tokens.primary : tokens.textSecondary,
+          ),
         ),
       ),
     );
@@ -781,79 +940,107 @@ class _ActivityField extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = AppTheme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: tokens.inputFill,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.drag_indicator_rounded,
-                color: tokens.textSecondary,
-              ),
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: tokens.accent.withOpacity(0.3),
+            width: 0.6,
           ),
-          const SizedBox(width: 10),
-          Container(
-            width: 72,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: tokens.accent.withOpacity(0.3)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'min',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.textSecondary,
+        ),
+        child: Row(
+          children: [
+            ReorderableDragStartListener(
+              index: index,
+              child: Container(
+                width: 38,
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    3,
+                    (dotIndex) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Container(
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: tokens.textSecondary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                TextField(
-                  controller: durationController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration.collapsed(hintText: '5'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: tokens.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: tokens.accent.withOpacity(0.3)),
               ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
               child: TextField(
                 controller: controller,
-                decoration: const InputDecoration.collapsed(
+                decoration: InputDecoration(
+                  border: InputBorder.none,
                   hintText: 'Activity name',
+                  hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                  isCollapsed: true,
                 ),
                 onChanged: onChanged,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: tokens.textPrimary,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded),
-            color: onRemove == null
-                ? tokens.textSecondary.withOpacity(0.6)
-                : tokens.textSecondary,
-          ),
-        ],
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: tokens.background.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: TextField(
+                      controller: durationController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        hintText: '5',
+                      ),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'm',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tokens.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              onPressed: onRemove,
+              icon: const Icon(Icons.close_rounded, size: 20),
+              color: onRemove == null
+                  ? tokens.textSecondary.withOpacity(0.5)
+                  : tokens.textSecondary,
+            ),
+          ],
+        ),
       ),
     );
   }
